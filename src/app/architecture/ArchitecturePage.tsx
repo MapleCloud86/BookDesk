@@ -19,6 +19,8 @@ import {
   IconStore,
 } from '@/platform/ui/icons'
 import {
+  ARCH_MODULES,
+  MODULE_RULES,
   appNodes,
   convNodes,
   dataNodes,
@@ -77,9 +79,10 @@ const KIND_BADGE: Record<ArchNode['kind'], string> = {
   stack: '组件',
 }
 
-type TabId = 'layers' | 'stack' | 'flow'
+type TabId = 'modules' | 'layers' | 'stack' | 'flow'
 
 const TABS: { id: TabId; label: string; count?: number }[] = [
+  { id: 'modules', label: '业务模块', count: ARCH_MODULES.length },
   { id: 'layers', label: '架构分层' },
   { id: 'stack', label: '技术栈', count: stackNodes.length },
   { id: 'flow', label: '数据流', count: flows.length },
@@ -250,7 +253,7 @@ export function ArchitecturePage() {
     () => ALL_NODES.find((n) => n.id === selectedId) ?? null,
     [selectedId],
   )
-  const [tab, setTab] = useState<TabId>('layers')
+  const [tab, setTab] = useState<TabId>('modules')
 
   const stackGroups = useMemo(() => {
     const groups: { name: string; items: ArchNode[] }[] = []
@@ -415,6 +418,52 @@ export function ArchitecturePage() {
                     selectedId={selectedId}
                     onSelect={setSelectedId}
                   />
+                </div>
+              )}
+
+              {tab === 'modules' && (
+                <div key="modules" role="tabpanel" className={`${s.panel} anim-view`}>
+                  <p className={s.panelHint}>
+                    模块化的主维度是**业务实体**，不是技术分层：每个模块拥有自己的实体与状态，对外只暴露一个端口
+                    （index.ts），跨模块必须走端口。下面 6 条规则由 <code>scripts/check-boundaries.mjs</code> 在
+                    <code>npm run build</code> 里强制校验——违规即构建失败，地图不会偷偷过期。
+                  </p>
+                  <div className={s.moduleRules}>
+                    {MODULE_RULES.map((r) => (
+                      <div key={r.id} className={s.moduleRule}>
+                        <code className={s.moduleRuleId}>{r.id}</code>
+                        <span>{r.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={s.moduleGrid}>
+                    {ARCH_MODULES.map((m) => (
+                      <div key={m.id} className={`${s.moduleCard} ${m.status === 'reserved' ? s.moduleCardReserved : ''}`}>
+                        <div className={s.moduleHead}>
+                          <span className={s.moduleName}>{m.name}</span>
+                          {m.status === 'reserved' && <span className={s.moduleBadge}>预留</span>}
+                        </div>
+                        <code className={s.modulePath}>{m.en}</code>
+                        <div className={s.moduleRow}>
+                          <span className={s.moduleLabel}>拥有</span>
+                          <span>{m.owner}</span>
+                        </div>
+                        <div className={s.moduleRow}>
+                          <span className={s.moduleLabel}>端口</span>
+                          <code className={s.moduleCode}>{m.port}</code>
+                        </div>
+                        <div className={s.moduleRow}>
+                          <span className={s.moduleLabel}>允许依赖</span>
+                          <span>{m.allowed.join(' · ')}</span>
+                        </div>
+                        <div className={s.moduleRow}>
+                          <span className={s.moduleLabel}>实际依赖</span>
+                          <span>{m.deps.join(' · ')}</span>
+                        </div>
+                        <p className={s.moduleDetail}>{m.detail}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

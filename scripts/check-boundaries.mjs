@@ -197,6 +197,42 @@ const extra = bridgeKinds.filter((k) => !scopeKinds.includes(k))
 if (missing.length) violations.push(`R6 桥的 KIND 缺少动作：${missing.join(', ')}`)
 if (extra.length) violations.push(`R6 桥的 KIND 有多余动作：${extra.join(', ')}`)
 
+/* R7 架构页的模块表必须与白名单一致（地图与规则同源） */
+const archSrc = readFileSync(join(SRC, 'app/architecture/data.ts'), 'utf8')
+const archModules = [...archSrc.matchAll(/id: '([a-z]+)',\s*\n\s*name: '([^']+)'/g)].map((m) => m[1])
+const archAllowed = [...archSrc.matchAll(/allowed: \[([^\]]*)\]/g)].map((m) =>
+  [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1]),
+)
+const moduleNames = Object.keys(ALLOWED)
+const missingInArch = moduleNames.filter((m) => !archModules.includes(m))
+if (missingInArch.length) violations.push(`R7 架构页缺少模块：${missingInArch.join(', ')}`)
+moduleNames.forEach((m, i) => {
+  const listed = (archAllowed[i] ?? []).slice().sort().join(',')
+  const real = (ALLOWED[m] ?? []).slice().sort().join(',')
+  if (listed && listed !== real) {
+    violations.push(`R7 架构页 ${m} 的 allowed 与脚本不一致：页面=${listed} 脚本=${real}`)
+  }
+})
+
+/* R8 架构页节点的 path 必须真实存在 */
+const pathRe = /path: '([^']+)'/g
+const NON_FILE = /^(npm:|npx |devDependency|devDependencies|Web Storage|Google Fonts)/
+const missingPaths = []
+for (const m of archSrc.matchAll(pathRe)) {
+  const raw = m[1]
+  if (NON_FILE.test(raw)) continue
+  for (const part of raw.split(' · ')) {
+    const p0 = part.split(' ')[0]
+    if (NON_FILE.test(p0)) continue
+    const abs = join(ROOT, p0)
+    if (!existsSync(abs)) missingPaths.push(raw)
+  }
+}
+const uniqMissing = [...new Set(missingPaths)]
+if (uniqMissing.length) {
+  violations.push(`R8 架构页节点路径不存在：\n      ${uniqMissing.join('\n      ')}`)
+}
+
 /* 报告 */
 console.log('模块边界校验：')
 for (const [key, set] of [...edges.entries()].sort()) {

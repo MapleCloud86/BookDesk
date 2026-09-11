@@ -692,3 +692,104 @@
   font-size: var(--text-2xs);
   color: var(--text-faint);
 }
+
+/* ---------- 业务模块视图（模块化的主维度） ---------- */
+
+.moduleRules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.moduleRule {
+  display: flex;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  line-height: 1.7;
+}
+
+.moduleRuleId {
+  flex: none;
+  min-width: 22px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--accent-strong);
+}
+
+.moduleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--sp-3);
+}
+
+.moduleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.moduleCardReserved {
+  border-style: dashed;
+}
+
+.moduleHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moduleName {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.moduleBadge {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  font-size: var(--text-2xs);
+  color: var(--text-3);
+}
+
+.modulePath {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--text-faint);
+}
+
+.moduleRow {
+  display: flex;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.moduleLabel {
+  flex: none;
+  min-width: 56px;
+  color: var(--text-3);
+}
+
+.moduleCode {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.moduleDetail {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  line-height: 1.75;
+}
