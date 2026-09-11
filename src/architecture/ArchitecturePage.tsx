@@ -1,5 +1,5 @@
 import { useMemo, useState, type ComponentType } from 'react'
-import { getAllPanels, getAgents, getCommands, getReaderKinds } from '@/core/registry'
+import { getAllPanels, getAgents, getCommands, getReaderKinds } from '@/platform/registry'
 import { TOOLS } from '@/library/steward/tools'
 import { ACTION_SCOPE } from '@/library/steward/types'
 import {

@@ -1,4 +1,4 @@
-import { registerReader } from '@/core/registry'
+import { registerReader } from '@/platform/registry'
 import { ReaderView } from './ReaderView'
 
 /* ============================================================

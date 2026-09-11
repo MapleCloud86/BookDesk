@@ -38,7 +38,7 @@ import {
   clearLegacySnapshot,
   loadLibraryPrefs,
   saveLibraryPrefs,
-} from '@/lib/db'
+} from '@/modules/library/storage'
 import { stripFileUrl } from './backup'
 
 /* ============================================================

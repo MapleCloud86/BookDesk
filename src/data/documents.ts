@@ -1,4 +1,4 @@
-import type { WorkbenchDocument } from '@/core/types'
+import type { WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
 
 /* ============================================================

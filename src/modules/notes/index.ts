@@ -15,7 +15,8 @@
    3. UI：plugins/notes/NotesPanel、plugins/reader 的划线渲染、
       shell/ConversationPane 的「全部批注」、pages 的笔记页占位 一起归位；
    4. 端口实现：把下面 NotesPort 的实现从 library 的临时委托改成本模块自有实现；
-   5. Agent 集成：steward/tools.ts 的 notes.list / notes.search 改为读本模块端口；
+   5. Agent 集成：steward/tools.ts 的 notes.list / notes.search 改为读本模块端口，
+      并让 AgentHost（platform/contracts.ts）通过本端口取批注——平台层不再声明批注实体；
    6. 边界：src/scripts/check-boundaries.mjs 里把 notes 的允许依赖从「无」放开到
       「library（迁移期）+ platform」，搬完后收回。
 

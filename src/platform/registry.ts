@@ -3,7 +3,7 @@ import type {
   Command,
   PanelRegistration,
   ReaderRegistration,
-} from './types'
+} from './contracts'
 
 /* ============================================================
    书案 · 扩展注册表

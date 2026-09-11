@@ -1,4 +1,4 @@
-import { registerCommand } from '@/core/registry'
+import { registerCommand } from '@/platform/registry'
 import { registerReaders } from './reader'
 import { registerToc } from './toc/TocPanel'
 import { registerNotes } from './notes/NotesPanel'

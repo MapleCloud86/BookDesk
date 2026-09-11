@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import type { Block, OutlineItem } from '@/core/types'
+import type { Block, OutlineItem } from '@/platform/contracts'
 import type { BookImporter, ImportedBook } from '../types'
 import { deriveCover } from '../books'
 

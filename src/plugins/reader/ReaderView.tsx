@@ -9,7 +9,7 @@ import {
 import { useWorkbench } from '@/core/store'
 import { useLibrary } from '@/library/store'
 import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
-import type { Block, WorkbenchDocument } from '@/core/types'
+import type { Block, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
 import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/platform/ui/icons'
 import s from './ReaderView.module.css'

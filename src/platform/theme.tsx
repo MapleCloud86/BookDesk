@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Theme } from '@/core/types'
+import type { Theme } from '@/platform/contracts'
 
 /* ============================================================
    主题（纸 / 墨）· 全局共享，读写 localStorage + <html>

@@ -6,7 +6,7 @@ import {
   useReducer,
   type ReactNode,
 } from 'react'
-import type { Theme, WorkbenchDocument } from './types'
+import type { Theme, WorkbenchDocument } from '@/platform/contracts'
 import { getTheme, setTheme } from '@/platform/theme'
 import { clampWidth, loadReaderPrefs, saveReaderPrefs } from '@/platform/prefs'
 

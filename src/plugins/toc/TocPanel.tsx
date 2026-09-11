@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useWorkbench } from '@/core/store'
-import { registerPanel } from '@/core/registry'
+import { registerPanel } from '@/platform/registry'
 import { navigate } from '@/platform/router'
 import { IconArrowLeft } from '@/platform/ui/icons'
 import s from './TocPanel.module.css'

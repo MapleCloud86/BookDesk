@@ -1,5 +1,5 @@
 import { useWorkbench } from '@/core/store'
-import { registerPanel } from '@/core/registry'
+import { registerPanel } from '@/platform/registry'
 import s from './ReferencesPanel.module.css'
 
 export function ReferencesPanel() {

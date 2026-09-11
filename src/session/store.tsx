@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { loadKey, saveKey, deleteKey } from '@/lib/db'
+import { loadKey, saveKey, deleteKey } from '@/platform/storage/kv'
 import type { Session, SessionEvent, SessionEventType } from './types'
 
 /* ============================================================

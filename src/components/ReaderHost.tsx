@@ -1,4 +1,4 @@
-import { getReader } from '@/core/registry'
+import { getReader } from '@/platform/registry'
 import { useWorkbench } from '@/core/store'
 import s from './ReaderHost.module.css'
 

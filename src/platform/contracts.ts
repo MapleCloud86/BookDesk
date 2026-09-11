@@ -1,64 +1,11 @@
-import type { ComponentType } from 'react'
-
 /* ============================================================
-   书案 · 核心类型契约
-   所有扩展点都在这里声明。第三方插件（包括 DeepSeek Harness
-   Agent）只需实现这些契约并调用注册 API 即可接入工作台。
+   书案 · 核心契约（平台层）
+   所有扩展点在这里声明：阅读器 / 面板 / 命令 / Agent。
+   第三方插件只需实现这些契约并调用注册 API 即可接入。
    ============================================================ */
 
-/** 内容种类。统一内容模型，阅读器可按 kind 插拔。 */
-import type { Annotation } from '@/modules/notes'
-
-export type ContentKind = 'paper' | 'article' | 'book' | (string & {})
-
-/** 文档元信息中可选的封面（用于书脊 / 列表缩略） */
-export interface Cover {
-  /** 封面主色（oklch / hex / css 颜色均可） */
-  hue?: string
-  /** 单字符或短词，如「论」「章」 */
-  glyph?: string
-  /** 可选背景渐变 */
-  gradient?: string
-}
-
-/** 正文块：统一的内容模型，阅读器据此渲染 */
-export type Block =
-  | { id: string; type: 'heading'; level: 1 | 2 | 3; text: string }
-  | { id: string; type: 'paragraph'; text: string }
-  | { id: string; type: 'quote'; text: string; cite?: string }
-  | { id: string; type: 'list'; ordered?: boolean; items: string[] }
-  | { id: string; type: 'figure'; caption: string; hue?: string; glyph?: string; image?: string }
-
-/** 大纲条目（由文档声明，供「大纲」面板导航） */
-export interface OutlineItem {
-  id: string
-  level: number
-  title: string
-  blockId: string
-}
-
-/** 文档（统一内容模型） */
-export interface WorkbenchDocument {
-  id: string
-  title: string
-  subtitle?: string
-  kind: ContentKind
-  authors?: string[]
-  source?: string
-  tags: string[]
-  createdAt: number
-  /** 预计阅读时长（分钟） */
-  readingTime: number
-  /** 阅读进度 0..1 */
-  progress: number
-  cover?: Cover
-  blocks: Block[]
-  outline: OutlineItem[]
-  /** 引用 / 参考文献 */
-  references?: { id: string; label: string; text: string }[]
-}
-
-/* ---------------- 阅读器 ---------------- */
+import type { ComponentType } from 'react'
+import type { WorkbenchDocument } from './content'
 
 export interface ReaderContext {
   document: WorkbenchDocument
@@ -112,8 +59,11 @@ export interface AgentHost {
   getActiveDocument(): WorkbenchDocument | null
   /** 阅读区当前选中文本 */
   getSelection(): AgentSelection | null
-  /** 当前文档的全部批注 */
-  getAnnotations(): Annotation[]
+  /**
+   * 当前文档的全部批注
+   * 注意：平台层不认识批注实体——将来由 notes 模块的 NotesPort 提供，
+   * 这里不再声明；需要批注的 Agent 扩展应依赖 notes 端口。
+   */
   /** 让工作台执行一个动作（打开文档、跳转批注等），返回是否被处理 */
   dispatch(action: AgentAction): boolean
 }
@@ -144,3 +94,13 @@ export interface AgentExtension {
 /* ---------------- 主题 ---------------- */
 
 export type Theme = 'paper' | 'ink'
+
+/* ---------------- 内容模型的再导出（保持旧引用路径可用） ---------------- */
+
+export type {
+  ContentKind,
+  Cover,
+  Block,
+  OutlineItem,
+  WorkbenchDocument,
+} from './content'

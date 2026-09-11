@@ -1,5 +1,5 @@
 import { useWorkbench } from '@/core/store'
-import { getAllPanels, getAgents, getReaderKinds } from '@/core/registry'
+import { getAllPanels, getAgents, getReaderKinds } from '@/platform/registry'
 import s from './StatusBar.module.css'
 
 const KIND_LABEL: Record<string, string> = { paper: '论文', article: '文章', book: '书章' }

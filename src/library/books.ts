@@ -1,5 +1,5 @@
 import { documents } from '@/data/documents'
-import type { Block, OutlineItem } from '@/core/types'
+import type { Block, OutlineItem } from '@/platform/contracts'
 import type { Book, Category } from './types'
 
 /* ============================================================

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { getPanels } from './registry'
-import type { PanelSlot } from './types'
+import type { PanelSlot } from './contracts'
 
 /* ============================================================
    书案 · 插槽渲染

@@ -1,4 +1,4 @@
-import type { Block, OutlineItem, WorkbenchDocument } from '@/core/types'
+import type { Block, OutlineItem, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
 import type { FilterJoin, FilterRule, GroupField, SortRule } from './query'
 
