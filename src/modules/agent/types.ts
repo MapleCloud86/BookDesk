@@ -1,5 +1,5 @@
-import type { BookFormat } from '../types'
-import type { FilterJoin, FilterRule, GroupField, SortRule } from '../query'
+import type { BookFormat } from '@/modules/library'
+import type { FilterJoin, FilterRule, GroupField, SortRule } from '@/modules/library'
 
 /* ============================================================
    读书管家：Agent 契约（书案侧）

@@ -1,5 +1,5 @@
-import type { LibraryState } from '../store'
-import { FIELDS, fieldLabel } from '../fields'
+import type { LibraryState } from '@/modules/library'
+import { FIELDS, fieldLabel } from '@/modules/library'
 import {
   buildGroups,
   describeRule,
@@ -10,9 +10,9 @@ import {
   type FilterRule,
   type GroupField,
   type SortRule,
-} from '../query'
-import type { Book } from '../types'
-import type { FieldContext } from '../fields'
+} from '@/modules/library'
+import type { Book } from '@/modules/library'
+import type { FieldContext } from '@/modules/library'
 import type { SessionEvent } from '@/session/types'
 import type { StewardContext, ToolCall, ToolResult, ToolSpec } from './types'
 

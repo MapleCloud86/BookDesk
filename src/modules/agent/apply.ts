@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import type { LibraryAction, LibraryState } from '../store'
+import type { LibraryAction, LibraryState } from '@/modules/library'
 import type { StewardAction } from './types'
 import { navigate } from '@/platform/router'
 

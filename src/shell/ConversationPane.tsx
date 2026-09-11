@@ -14,18 +14,18 @@ import {
   Wand2,
   Wrench,
 } from 'lucide-react'
-import { useLibrary } from '@/library/store'
-import { FORMAT_LABEL, type Book } from '@/library/types'
+import { useLibrary } from '@/modules/library/store'
+import { FORMAT_LABEL, type Book } from '@/modules/library/types'
 import { useSession } from '@/session/store'
-import { applyStewardAction } from '@/library/steward/apply'
-import { runAgent } from '@/library/steward/loop'
-import { loadTrust, mustConfirm } from '@/library/steward/trust'
-import { actionScope, ACTION_SCOPE } from '@/library/steward/types'
-import { TOOLS } from '@/library/steward/tools'
-import { checkDshHealth, getDriver, listDrivers } from '@/library/steward/drivers'
-import { StewardSettingsDialog } from '@/library/steward/StewardSettings'
-import type { StewardAction, StewardSuggestion, TokenUsage } from '@/library/steward/types'
-import { ACTION_LABEL } from '@/library/steward/types'
+import { applyStewardAction } from '@/modules/agent/apply'
+import { runAgent } from '@/modules/agent/loop'
+import { loadTrust, mustConfirm } from '@/modules/agent/trust'
+import { actionScope, ACTION_SCOPE } from '@/modules/agent/types'
+import { TOOLS } from '@/modules/agent/tools'
+import { checkDshHealth, getDriver, listDrivers } from '@/modules/agent/drivers'
+import { StewardSettingsDialog } from '@/modules/agent/StewardSettings'
+import type { StewardAction, StewardSuggestion, TokenUsage } from '@/modules/agent/types'
+import { ACTION_LABEL } from '@/modules/agent/types'
 import {
   clampChatWidth,
   loadChatWidth,

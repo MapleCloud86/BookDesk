@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import type { LibraryAction, LibraryState } from '../store'
+import type { LibraryAction, LibraryState } from '@/modules/library'
 import { applyStewardAction } from './apply'
 import { loadTrust, mustConfirm, shouldAutoApply } from './trust'
 import { buildContext, buildFieldCtx, type ContextExtra } from './context'

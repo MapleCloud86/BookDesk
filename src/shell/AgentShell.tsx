@@ -11,10 +11,10 @@ import {
   Wand2,
 } from 'lucide-react'
 import { useSession } from '@/session/store'
-import { useLibrary } from '@/library/store'
-import { Inspector } from '@/library/Inspector'
+import { useLibrary } from '@/modules/library/store'
+import { Inspector } from '@/modules/library/Inspector'
 import { navigate } from '@/platform/router'
-import { checkDshHealth } from '@/library/steward/drivers'
+import { checkDshHealth } from '@/modules/agent/drivers'
 import { ConversationPane } from './ConversationPane'
 import { cn } from '@/platform/utils'
 import s from './shell.module.css'

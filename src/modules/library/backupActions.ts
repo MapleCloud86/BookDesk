@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import type { LibraryState } from './store'
+import type { LibraryAction, LibraryState } from './reducer'
 import { buildBackup, parseBackup, stripFileUrl } from './backup'
 import type { LibrarySnapshot } from './types'
 
@@ -47,7 +47,7 @@ export async function importLibraryFile(
   file: File,
   mode: 'restore' | 'merge',
   state: LibraryState,
-  dispatch: React.Dispatch<import('./store').LibraryAction>,
+  dispatch: React.Dispatch<LibraryAction>,
 ): Promise<ImportOutcome> {
   const parsed = parseBackup(await file.text())
   if (!parsed.ok) {

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './styles/shadcn.css'
 import './styles/dsh-surface.css'
 import { bootPlugins } from './plugins'
-import { bootImporters } from './library/importers'
+import { bootImporters } from '@/modules/library/importers'
 import App from './App'
 
 // 启动内置插件（阅读器 / 面板 / Agent / 命令）与导入器（epub / pdf）

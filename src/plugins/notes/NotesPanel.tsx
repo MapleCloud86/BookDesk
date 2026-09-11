@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useWorkbench } from '@/core/store'
-import { useLibrary } from '@/library/store'
+import { useLibrary } from '@/modules/library/store'
 import { registerPanel } from '@/platform/registry'
 import type { Annotation } from '@/modules/notes'
 import { IconTrash } from '@/platform/ui/icons'

@@ -1,6 +1,6 @@
-import type { LibraryState } from '../store'
-import { FIELDS, type FieldContext } from '../fields'
-import { describeRule, describeSort } from '../query'
+import type { LibraryState } from '@/modules/library'
+import { FIELDS, type FieldContext } from '@/modules/library'
+import { describeRule, describeSort } from '@/modules/library'
 import type { SessionEvent } from '@/session/types'
 import type { BookMeta, NoteMeta, StewardContext } from './types'
 

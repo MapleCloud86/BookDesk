@@ -1,4 +1,4 @@
-import { documents } from '@/data/documents'
+import { documents } from '@/modules/library/seed/documents'
 import type { Block, OutlineItem } from '@/platform/contracts'
 import type { Book, Category } from './types'
 

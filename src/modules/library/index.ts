@@ -1,0 +1,68 @@
+/* ============================================================
+   图书管理模块 · 公开端口（唯一合法入口）
+
+   其他模块（agent / reading / chat / app）只允许从本文件 import，
+   不允许深入模块内部文件。模块内的文件可自由重组，端口不变。
+
+   目录职责：
+     types.ts / fields.ts / query.ts     实体、字段注册表、查询引擎
+     store.tsx / reducer.ts / selectors.ts  状态、动作、派生
+     storage.ts                          持久化键位（library / library:prefs / library:shelf）
+     HomePage / Toolbar / views / Inspector / ShelfView / ImportDialog  界面
+     importers/                          导入器（EPUB / PDF）
+     backup.ts / backupActions.ts        备份导出 / 恢复 / 合并
+     seed/                               示例书目与正文
+   ============================================================ */
+
+/* ---------------- 状态与动作（agent 需要按动作类型落地） ---------------- */
+
+export { LibraryProvider, useLibrary } from './store'
+export type { LibraryApi } from './store'
+export type { LibraryState, LibraryAction } from './reducer'
+
+/* ---------------- 实体与类型 ---------------- */
+
+export type {
+  Book,
+  BookFormat,
+  BookCover,
+  Category,
+  LibraryPrefs,
+  LibrarySnapshot,
+  LibraryView,
+} from './types'
+export type { FieldContext, FieldKey, FieldKind, FilterOp, GroupEntry, RawValue } from './fields'
+export type { FilterJoin, FilterRule, GroupField, SortRule, BookGroup } from './query'
+
+/* ---------------- 查询引擎（纯函数，Agent 的 library.search 复用同一套） ---------------- */
+
+export {
+  buildGroups,
+  describeRule,
+  describeSort,
+  filterBooks,
+  searchBooks,
+  sortBooksBy,
+  newRuleId,
+  ruleReady,
+} from './query'
+export { FIELDS, FIELD_LIST, FIELD_KEYS, GROUPABLE_FIELDS, fieldLabel, opsFor, opLabel, defaultOp, fieldOptions } from './fields'
+
+/* ---------------- 界面（app 装配 / chat 的书籍属性栏） ---------------- */
+
+export { HomePage } from './HomePage'
+export { Inspector } from './Inspector'
+
+/* ---------------- 持久化（模块自有键位） ---------------- */
+
+export {
+  loadLibrarySnapshot,
+  saveLibrarySnapshot,
+  loadLibraryPrefs,
+  saveLibraryPrefs,
+  loadShelfCamera,
+  saveShelfCamera,
+  readLegacySnapshot,
+  clearLegacySnapshot,
+} from './storage'
+export type { ShelfCamera } from './storage'

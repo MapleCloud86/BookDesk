@@ -1,5 +1,5 @@
 import { loadKey, saveKey } from '@/platform/storage/kv'
-import type { LibraryPrefs, LibrarySnapshot } from '@/library/types'
+import type { LibraryPrefs, LibrarySnapshot } from '@/modules/library/types'
 
 /* ============================================================
    图书管理模块 · 存储
