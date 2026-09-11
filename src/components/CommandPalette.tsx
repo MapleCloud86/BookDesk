@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { getCommands } from '@/platform/registry'
 import { navigate } from '@/platform/router'
 import type { Dispatch } from 'react'
-import type { WorkbenchAction, WorkbenchState } from '@/core/store'
+import type { WorkbenchAction, WorkbenchState } from '@/modules/reading/state'
 import {
   CommandDialog,
   CommandEmpty,

@@ -1,4 +1,4 @@
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { getAllPanels, getAgents, getReaderKinds } from '@/platform/registry'
 import s from './StatusBar.module.css'
 

@@ -1,8 +1,6 @@
 import { registerCommand } from '@/platform/registry'
-import { registerReaders } from './reader'
-import { registerToc } from './toc/TocPanel'
-import { registerNotes } from './notes/NotesPanel'
-import { registerReferences } from './references/ReferencesPanel'
+import { registerReadingPlugins } from '@/modules/reading'
+import { registerNotesPanel } from '@/modules/notes'
 
 /* ============================================================
    书案 · 内置插件启动器
@@ -16,13 +14,11 @@ export function bootPlugins(): void {
   if (booted) return
   booted = true
 
-  registerReaders()
-  registerToc()
+  registerReadingPlugins()
   // 大纲面板与目录（left 插槽）读同一份 outline，内容重叠：实现文件已删，只保留目录。
-  registerNotes()
-  registerReferences()
+  registerNotesPanel()
   // 阅读页不再挂 Agent 面板（对话只属于主界面，两者定位不同）：面板实现已删，
-  // AgentExtension / AgentHost 契约与 registerAgent 保留在 core 里，需要时可另写一个面板接入。
+  // AgentExtension / AgentHost 契约保留在 platform/contracts，需要时可另写一个面板接入。
 
   // 示例：插件贡献的无状态命令（不依赖运行时状态）
   registerCommand({

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { registerPanel } from '@/platform/registry'
 import { navigate } from '@/platform/router'
 import { IconArrowLeft } from '@/platform/ui/icons'

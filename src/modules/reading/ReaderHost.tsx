@@ -1,5 +1,5 @@
 import { getReader } from '@/platform/registry'
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import s from './ReaderHost.module.css'
 
 /* ============================================================

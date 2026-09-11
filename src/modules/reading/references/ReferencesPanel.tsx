@@ -1,4 +1,4 @@
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { registerPanel } from '@/platform/registry'
 import s from './ReferencesPanel.module.css'
 

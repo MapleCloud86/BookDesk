@@ -6,7 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { useLibrary } from '@/modules/library/store'
 import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
 import type { Block, WorkbenchDocument } from '@/platform/contracts'

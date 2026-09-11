@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { useWorkbench } from '@/core/store'
-import { useLibrary } from '@/modules/library/store'
+import { useWorkbench } from '@/modules/reading/state'
+import { useLibrary } from '@/modules/library'
 import { registerPanel } from '@/platform/registry'
 import type { Annotation } from '@/modules/notes'
 import { IconTrash } from '@/platform/ui/icons'
-import s from './NotesPanel.module.css'
+import s from './panel.module.css'
 
 const COLOR_VAR: Record<Annotation['color'], string> = {
   accent: 'var(--accent)',

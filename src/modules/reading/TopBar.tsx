@@ -1,4 +1,4 @@
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { navigate } from '@/platform/router'
 import {
   IconLayers,

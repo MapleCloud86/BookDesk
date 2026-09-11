@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { useWorkbench } from '@/core/store'
+import { useWorkbench } from '@/modules/reading/state'
 import { useSlotPanels } from '@/platform/slots'
 import { IconClose, IconNotes, IconOutline, IconReference } from '@/platform/ui/icons'
 import s from './Dock.module.css'

@@ -53,3 +53,7 @@ export interface NotesPort {
   /** 删除一条批注 */
   remove(id: string): void
 }
+
+/* ---------------- 批注面板（实现暂存于本模块，实体与状态仍在 library 代管） ---------------- */
+
+export { NotesPanel, registerNotes as registerNotesPanel } from './panel'
