@@ -1,4 +1,4 @@
-import pkg from '../../package.json'
+import pkg from '../../../package.json'
 
 /* ============================================================
    书案 · 系统架构数据模型

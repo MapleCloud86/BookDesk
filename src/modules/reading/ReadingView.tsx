@@ -7,11 +7,11 @@ import type { Block, OutlineItem, WorkbenchDocument } from '@/platform/contracts
 import { navigate, readerBackTarget } from '@/platform/router'
 import { TopBar } from '@/modules/reading/TopBar'
 import { StatusBar } from '@/modules/reading/StatusBar'
-import { CommandPalette } from '@/components/CommandPalette'
+import { CommandPalette } from '@/app/CommandPalette'
 import { LeftDock, RightDock } from '@/modules/reading/Dock'
 import { ReaderHost } from '@/modules/reading/ReaderHost'
 import { IconArrowLeft } from '@/platform/ui/icons'
-import appS from '@/App.module.css'
+import appS from '@/app/App.module.css'
 import s from './ReadingView.module.css'
 
 /* ============================================================

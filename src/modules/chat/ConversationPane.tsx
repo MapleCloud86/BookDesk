@@ -43,7 +43,7 @@ import {
   resolveMentions,
 } from './mentions'
 import { Trajectory } from './Trajectory'
-import s from '@/modules/app/shell.module.css'
+import s from '@/app/shell.module.css'
 import cv from './conversation.module.css'
 
 /* ============================================================
