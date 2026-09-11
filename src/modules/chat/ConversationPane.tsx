@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useLibrary } from '@/modules/library/store'
 import { FORMAT_LABEL, type Book } from '@/modules/library/types'
-import { useSession } from '@/session/store'
+import { useSession } from '@/modules/chat/session/store'
 import { applyStewardAction } from '@/modules/agent'
 import { runAgent } from '@/modules/agent'
 import { loadTrust, mustConfirm } from '@/modules/agent'
@@ -43,7 +43,7 @@ import {
   resolveMentions,
 } from './mentions'
 import { Trajectory } from './Trajectory'
-import s from './shell.module.css'
+import s from '@/modules/app/shell.module.css'
 import cv from './conversation.module.css'
 
 /* ============================================================

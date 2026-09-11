@@ -13,7 +13,7 @@ import {
 } from '@/modules/library'
 import type { Book } from '@/modules/library'
 import type { FieldContext } from '@/modules/library'
-import type { SessionEvent } from '@/session/types'
+import type { SessionEvent } from '@/modules/chat'
 import type { StewardContext, ToolCall, ToolResult, ToolSpec } from './types'
 
 /* ============================================================

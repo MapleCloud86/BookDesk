@@ -10,12 +10,12 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react'
-import { useSession } from '@/session/store'
+import { useSession } from '@/modules/chat'
 import { useLibrary } from '@/modules/library/store'
 import { Inspector } from '@/modules/library/Inspector'
 import { navigate } from '@/platform/router'
 import { checkDshHealth } from '@/modules/agent'
-import { ConversationPane } from './ConversationPane'
+import { ConversationPane } from '@/modules/chat'
 import { cn } from '@/platform/utils'
 import s from './shell.module.css'
 

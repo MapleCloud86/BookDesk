@@ -1,7 +1,7 @@
 import type { AgentDataPort } from './ports'
 import { FIELDS, type FieldContext } from '@/modules/library'
 import { describeRule, describeSort } from '@/modules/library'
-import type { SessionEvent } from '@/session/types'
+import type { SessionEvent } from '@/modules/chat'
 import type { BookMeta, NoteMeta, StewardContext } from './types'
 
 /* ============================================================
