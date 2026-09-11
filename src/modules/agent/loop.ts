@@ -1,5 +1,6 @@
 import type { Dispatch } from 'react'
-import type { LibraryAction, LibraryState } from '@/modules/library'
+import type { AgentDataPort } from './ports'
+import type { LibraryAction } from '@/modules/library'
 import { applyStewardAction } from './apply'
 import { loadTrust, mustConfirm, shouldAutoApply } from './trust'
 import { buildContext, buildFieldCtx, type ContextExtra } from './context'
@@ -25,7 +26,7 @@ export interface LoopEvent {
 export interface RunAgentOptions {
   driverId: string
   prompt: string
-  state: LibraryState
+  state: AgentDataPort
   dispatch: Dispatch<LibraryAction>
   contextExtra: ContextExtra
   emit: (event: LoopEvent) => void

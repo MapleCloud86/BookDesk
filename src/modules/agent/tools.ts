@@ -1,4 +1,4 @@
-import type { LibraryState } from '@/modules/library'
+import type { AgentDataPort } from './ports'
 import { FIELDS, fieldLabel } from '@/modules/library'
 import {
   buildGroups,
@@ -22,7 +22,8 @@ import type { StewardContext, ToolCall, ToolResult, ToolSpec } from './types'
    ============================================================ */
 
 export interface ToolEnv {
-  state: LibraryState
+  /** 只读数据面（LibraryState 结构上满足它） */
+  state: AgentDataPort
   fieldCtx: FieldContext
   events: SessionEvent[]
   ui: StewardContext['ui']

@@ -1,4 +1,4 @@
-import type { LibraryState } from '@/modules/library'
+import type { AgentDataPort } from './ports'
 import { FIELDS, type FieldContext } from '@/modules/library'
 import { describeRule, describeSort } from '@/modules/library'
 import type { SessionEvent } from '@/session/types'
@@ -42,11 +42,11 @@ function eventLine(e: SessionEvent): string {
   }
 }
 
-export function buildFieldCtx(state: LibraryState): FieldContext {
+export function buildFieldCtx(state: AgentDataPort): FieldContext {
   return { categories: state.categories, annotations: state.annotations }
 }
 
-export function buildContext(state: LibraryState, extra: ContextExtra): StewardContext {
+export function buildContext(state: AgentDataPort, extra: ContextExtra): StewardContext {
   const ctx = buildFieldCtx(state)
   const catName = (id: string) => state.categories.find((c) => c.id === id)?.name ?? '未分类'
   const noteCount = (bookId: string) => state.annotations.filter((a) => a.documentId === bookId).length

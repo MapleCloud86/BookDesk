@@ -1,7 +1,7 @@
 import { useMemo, useState, type ComponentType } from 'react'
 import { getAllPanels, getAgents, getCommands, getReaderKinds } from '@/platform/registry'
-import { TOOLS } from '@/modules/agent/tools'
-import { ACTION_SCOPE } from '@/modules/agent/types'
+import { TOOLS } from '@/modules/agent'
+import { ACTION_SCOPE } from '@/modules/agent'
 import {
   IconAgent,
   IconArrowLeft,
