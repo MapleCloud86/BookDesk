@@ -1,10 +1,10 @@
-node_modules/
-dist/
+/node_modules/
+/dist/
 .npm-cache/
 *.local
 .DS_Store
 npm-debug.log*
-shots/
-.dsh-home/
-agent/
-.verify/
+/shots/
+/.dsh-home/
+/agent/
+/.verify/
