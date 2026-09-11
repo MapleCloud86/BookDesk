@@ -69,6 +69,28 @@ src/
 | agent | library（经 AgentDataPort 只读面）· notes · platform |
 | app | 任意模块端口 + platform |
 
+## 状态订阅模型（性能）
+
+书库状态不在 React context 里广播，而是放在一个**外部小 store**（`modules/library/store.tsx` 的
+`createLibraryStore`）里，组件用 `useSyncExternalStore` 的**选择器**订阅自己需要的切片：
+
+| Hook | 订阅内容 |
+| --- | --- |
+| `useLibrarySelector(sel, isEqual?)` | 任意切片（默认 `Object.is`，配 `shallowEqual` 比对象形状） |
+| `useVisibleBooks()` | 可见书 + 分组（只随书库数据 / 查询条件变化重算） |
+| `useSelection()` · `useSelectedBooks()` · `useLibraryStats()` · `useActiveQuery()` | 选择态 / 统计 / 生效查询 |
+| `useBook(id)` · `useInspectBookId()` | 单本 / 正在检视的书 |
+| `useLibraryActions()` | **稳定引用**的 dispatch / getState / optionsFor / annotationsFor（只订阅操作的组件永不重渲染） |
+| `useLibrary()` | 迁移期兼容的全量订阅（已无消费者，标注 deprecated） |
+
+需要"读一次当前状态"的地方（发消息、应用或撤销动作、导出备份）用 `actions.getState()`，不订阅。
+
+重子组件（Toolbar / 表格 / 列表 / 卡片 / 属性栏 / 导入弹窗）用 `React.memo` 包住，父组件重渲染不再连带它们。
+
+**开发期渲染探针**：`src/platform/dev-profiler.tsx` 提供 `useRenderProbe('名字')` 与 `<DevProfiler id="…">`，
+dev 构建下在控制台读 `__shuanProfiler.report()`（`renders` = 各组件渲染次数，`commits` = 各子树提交耗时），
+`__shuanProfiler.reset()` 归零。生产构建是零开销透传——性能改动请用它给数据，别靠感觉。
+
 ## 界面结构：左栏列表 + 右主区
 
 ```
