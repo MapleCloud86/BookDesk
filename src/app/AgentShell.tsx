@@ -11,8 +11,8 @@ import {
   Wand2,
 } from 'lucide-react'
 import { useSession } from '@/modules/chat'
-import { useLibrary } from '@/modules/library/store'
-import { Inspector } from '@/modules/library/Inspector'
+import { useLibrary } from '@/modules/library'
+import { Inspector } from '@/modules/library'
 import { navigate } from '@/platform/router'
 import { checkDshHealth } from '@/modules/agent'
 import { ConversationPane } from '@/modules/chat'

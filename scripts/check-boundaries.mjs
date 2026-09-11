@@ -109,6 +109,12 @@ for (const file of files) {
 
     // R2 跨模块只能走端口
     const crossModule = from !== 'platform' && from !== 'app' && to !== 'platform' && to !== 'app'
+    // R2b：装配层也必须走端口（不许深入模块内部）
+    if (from === 'app' && to !== 'platform' && to !== 'app' && to !== 'root') {
+      if (spec !== `@/modules/${to}` && !/\/ports$/.test(spec)) {
+        violations.push(`R2b app 必须走模块端口：${rel} → ${spec}（应为 @/modules/${to}）`)
+      }
+    }
     if (crossModule) {
       const isPort = spec === `@/modules/${to}` || spec.startsWith(`@/modules/${to}/`)
       if (!isPort) {

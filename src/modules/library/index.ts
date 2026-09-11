@@ -56,6 +56,13 @@ export { HomePage } from './HomePage'
 export { estimateReadingTime } from './books'
 export { Inspector } from './Inspector'
 
+/* ---------------- 导入器（应用启动时注册） ---------------- */
+
+export { bootImporters, getImporterFormats } from './importers'
+
+/** 备份导出 / 恢复 / 合并（设置页与图书馆「数据」菜单共用） */
+export { exportLibrary, importLibraryFile } from './backupActions'
+
 /* ---------------- 持久化（模块自有键位） ---------------- */
 
 export {
