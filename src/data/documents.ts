@@ -1,4 +1,5 @@
-import type { Annotation, WorkbenchDocument } from '@/core/types'
+import type { WorkbenchDocument } from '@/core/types'
+import type { Annotation } from '@/modules/notes'
 
 /* ============================================================
    书案 · 示例内容（统一内容模型）

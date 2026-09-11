@@ -13,10 +13,10 @@ import {
 import { useSession } from '@/session/store'
 import { useLibrary } from '@/library/store'
 import { Inspector } from '@/library/Inspector'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import { checkDshHealth } from '@/library/steward/drivers'
 import { ConversationPane } from './ConversationPane'
-import { cn } from '@/lib/utils'
+import { cn } from '@/platform/utils'
 import s from './shell.module.css'
 
 /* ============================================================

@@ -1,5 +1,5 @@
 import { useWorkbench } from '@/core/store'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import {
   IconLayers,
   IconMoon,
@@ -7,7 +7,7 @@ import {
   IconPanelRight,
   IconSearch,
   IconSun,
-} from '@/components/icons'
+} from '@/platform/ui/icons'
 import s from './TopBar.module.css'
 
 function Logo() {

@@ -1,6 +1,6 @@
 import { useLibrary } from '@/library/store'
 import { FORMAT_LABEL, type Book } from '@/library/types'
-import { cn } from '@/lib/utils'
+import { cn } from '@/platform/utils'
 
 /* ============================================================
    书籍实体（对话里的 @ 引用）

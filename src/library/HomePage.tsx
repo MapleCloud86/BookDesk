@@ -2,21 +2,21 @@ import { lazy, Suspense, useRef } from 'react'
 import { Database, Download, Merge, TriangleAlert, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLibrary } from './store'
-import { useTheme } from '@/lib/theme'
+import { useTheme } from '@/platform/theme'
 import { Toolbar } from './Toolbar'
 import { Inspector } from './Inspector'
 import { ImportDialog } from './ImportDialog'
 import { TableView, ListView, CardView } from './views'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/platform/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/platform/ui/dropdown-menu'
 import { buildBackup, parseBackup } from './backup'
-import { IconBook, IconMoon, IconSun } from '@/components/icons'
+import { IconBook, IconMoon, IconSun } from '@/platform/ui/icons'
 import s from './HomePage.module.css'
 
 // 3D 书架（three.js）按需加载，避免拖慢首页首屏

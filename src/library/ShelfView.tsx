@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useLibrary } from './store'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import { loadShelfCamera, saveShelfCamera } from '@/lib/db'
 import type { BookFormat } from './types'
 import { FormatBadge } from './parts'

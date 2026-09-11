@@ -7,8 +7,8 @@ import {
   type ReactNode,
 } from 'react'
 import type { Theme, WorkbenchDocument } from './types'
-import { getTheme, setTheme } from '@/lib/theme'
-import { clampWidth, loadReaderPrefs, saveReaderPrefs } from '@/lib/readerPrefs'
+import { getTheme, setTheme } from '@/platform/theme'
+import { clampWidth, loadReaderPrefs, saveReaderPrefs } from '@/platform/prefs'
 
 /* ============================================================
    书案 · 运行时状态

@@ -12,9 +12,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+} from '@/platform/ui/dialog'
+import { Button } from '@/platform/ui/button'
+import { cn } from '@/platform/utils'
 
 /* ============================================================
    导入对话框（shadcn Dialog）· 拖拽 / 选择 epub、pdf

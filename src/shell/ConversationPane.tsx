@@ -31,8 +31,8 @@ import {
   loadChatWidth,
   resolveChatWidth,
   saveChatWidth,
-} from '@/lib/readerPrefs'
-import { cn } from '@/lib/utils'
+} from '@/platform/prefs'
+import { cn } from '@/platform/utils'
 import { Markdown } from './Markdown'
 import { BookRef } from './BookRef'
 import {

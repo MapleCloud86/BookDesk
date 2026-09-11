@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { BookOpen, Plus, Trash2, X } from 'lucide-react'
 import { useLibrary } from './store'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
 import { formatBytes } from './books'
 import type { Book } from './types'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/platform/ui/button'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@/platform/ui/select'
 import s from './Inspector.module.css'
 
 /* ============================================================

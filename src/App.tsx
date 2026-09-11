@@ -6,9 +6,9 @@ import { HomePage } from '@/library/HomePage'
 import { ReadingView } from '@/library/reading'
 import { ArchitecturePage } from '@/architecture/ArchitecturePage'
 import { NotesPage, PluginsPage, SettingsPage, SkillsPage } from '@/pages/pages'
-import { Toaster } from '@/components/ui/sonner'
+import { Toaster } from '@/platform/ui/sonner'
 import s from './App.module.css'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { TooltipProvider } from '@/platform/ui/tooltip'
 
 /** 轻量哈希路由
  *  壳层（左栏 + 右主区）：#/ 对话 · #/library 图书馆 · #/notes 笔记

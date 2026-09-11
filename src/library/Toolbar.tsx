@@ -12,16 +12,16 @@ import {
 } from './fields'
 import type { FilterRule, SortRule } from './query'
 import { SMART_CATEGORIES } from './types'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/platform/ui/button'
+import { Input } from '@/platform/ui/input'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+} from '@/platform/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/platform/ui/popover'
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -39,7 +39,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@/platform/utils'
 
 /* ============================================================
    书库工具栏（通用化）

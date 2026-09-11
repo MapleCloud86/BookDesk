@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useWorkbench } from '@/core/store'
 import { getCommands } from '@/core/registry'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import type { Dispatch } from 'react'
 import type { WorkbenchAction, WorkbenchState } from '@/core/store'
 import {
@@ -11,7 +11,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/components/ui/command'
+} from '@/platform/ui/command'
 
 /* ============================================================
    命令面板（⌘K）—— shadcn Command + Dialog

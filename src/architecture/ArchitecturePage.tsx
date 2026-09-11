@@ -17,7 +17,7 @@ import {
   IconPanelRight,
   IconReference,
   IconStore,
-} from '@/components/icons'
+} from '@/platform/ui/icons'
 import {
   appNodes,
   convNodes,

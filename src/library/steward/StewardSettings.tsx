@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/platform/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -8,8 +8,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+} from '@/platform/ui/dialog'
+import { Input } from '@/platform/ui/input'
 import { bridgeUrl, checkDshHealth } from './drivers'
 import { loadTrust, saveTrust, type TrustConfig } from './trust'
 import { TOOLS } from './tools'

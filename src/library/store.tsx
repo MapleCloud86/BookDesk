@@ -30,7 +30,7 @@ import {
 } from './query'
 import { FIELDS, defaultOp, fieldOptions, type FieldContext, type FieldKey } from './fields'
 import { seedBooks, seedCategories } from './books'
-import type { Annotation } from '@/core/types'
+import type { Annotation } from '@/modules/notes'
 import {
   loadLibrarySnapshot,
   saveLibrarySnapshot,

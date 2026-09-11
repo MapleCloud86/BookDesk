@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Search } from 'lucide-react'
 import type { SessionEvent } from '@/session/types'
-import { cn } from '@/lib/utils'
+import { cn } from '@/platform/utils'
 import s from './trajectory.module.css'
 
 /* ============================================================

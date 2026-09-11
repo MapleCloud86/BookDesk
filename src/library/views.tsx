@@ -1,18 +1,18 @@
 import type { CSSProperties, MouseEvent } from 'react'
 import { BookOpen, MoreHorizontal, Star, Trash2 } from 'lucide-react'
 import { useLibrary } from './store'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 import type { Book } from './types'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@/platform/ui/button'
+import { Checkbox } from '@/platform/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/platform/ui/dropdown-menu'
 import s from './views.module.css'
 
 /* ============================================================

@@ -7,6 +7,8 @@ import type { ComponentType } from 'react'
    ============================================================ */
 
 /** 内容种类。统一内容模型，阅读器可按 kind 插拔。 */
+import type { Annotation } from '@/modules/notes'
+
 export type ContentKind = 'paper' | 'article' | 'book' | (string & {})
 
 /** 文档元信息中可选的封面（用于书脊 / 列表缩略） */
@@ -137,21 +139,6 @@ export interface AgentExtension {
   /** 是否内置（内置 Agent 作为占位，待接入 DSH 后替换） */
   builtin?: boolean
   mount(hostEl: HTMLElement, host: AgentHost): void | (() => void)
-}
-
-/* ---------------- 批注 ---------------- */
-
-export type AnnotationColor = 'accent' | 'structural' | 'gold'
-
-export interface Annotation {
-  id: string
-  documentId: string
-  blockId: string
-  range?: { start: number; end: number }
-  quote: string
-  note: string
-  color: AnnotationColor
-  createdAt: number
 }
 
 /* ---------------- 主题 ---------------- */

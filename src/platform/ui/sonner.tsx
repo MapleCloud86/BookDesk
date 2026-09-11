@@ -1,7 +1,7 @@
 'use client'
 
 import { Toaster as Sonner } from 'sonner'
-import { useTheme } from '@/lib/theme'
+import { useTheme } from '@/platform/theme'
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 

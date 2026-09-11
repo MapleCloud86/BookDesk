@@ -8,9 +8,10 @@ import {
 } from 'react'
 import { useWorkbench } from '@/core/store'
 import { useLibrary } from '@/library/store'
-import { resolveContentWidth, WIDTH_STEP } from '@/lib/readerPrefs'
-import type { Annotation, Block, WorkbenchDocument } from '@/core/types'
-import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/components/icons'
+import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
+import type { Block, WorkbenchDocument } from '@/core/types'
+import type { Annotation } from '@/modules/notes'
+import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/platform/ui/icons'
 import s from './ReaderView.module.css'
 
 /* ============================================================

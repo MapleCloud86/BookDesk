@@ -1,7 +1,7 @@
 import type { Dispatch } from 'react'
 import type { LibraryAction, LibraryState } from '../store'
 import type { StewardAction } from './types'
-import { navigate } from '@/lib/router'
+import { navigate } from '@/platform/router'
 
 /* ============================================================
    动作执行器：把 Agent 的动作落到书库 store（书案侧执行）

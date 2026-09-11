@@ -1,4 +1,4 @@
-import type { Annotation } from '@/core/types'
+import type { Annotation } from '@/modules/notes'
 import type { Book, Category } from './types'
 import { FORMAT_LABEL } from './types'
 
