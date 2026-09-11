@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { useWorkbench } from '@/modules/reading/state'
-import { useLibrary } from '@/modules/library'
+import { useLibraryActions, useLibrarySelector } from '@/modules/library'
 import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
 import type { Block, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
@@ -181,8 +181,13 @@ interface Sel {
 
 export function ReaderView({ document }: { document: WorkbenchDocument }) {
   const { state, dispatch } = useWorkbench()
-  const lib = useLibrary()
-  const anns = lib.annotationsFor(document.id)
+  const { dispatch: libDispatch } = useLibraryActions()
+  // 只订阅本书的批注切片：书库其它变化（选中、查询）不再牵动正文
+  const allAnns = useLibrarySelector((s) => s.annotations)
+  const anns = useMemo(
+    () => allAnns.filter((a) => a.documentId === document.id),
+    [allAnns, document.id],
+  )
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<Sel | null>(null)
@@ -284,7 +289,7 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
       if (!sel) return
       const id = `ann-${Date.now()}`
       // 批注写入书库（持久化，Agent 与笔记页共用）
-      lib.dispatch({
+      libDispatch({
         type: 'add-annotation',
         annotation: {
           id,
@@ -301,7 +306,7 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
       window.getSelection()?.removeAllRanges()
       setSel(null)
     },
-    [sel, dispatch, document.id, lib],
+    [sel, dispatch, document.id, libDispatch],
   )
 
   const focusMode = !state.leftOpen && !state.rightOpen

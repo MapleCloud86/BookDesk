@@ -1,4 +1,8 @@
-import { useLibrary } from './store'
+import {
+  useActiveQuery,
+  useLibraryActions,
+  useLibrarySelector,
+} from './store'
 import {
   FIELD_LIST,
   FIELDS,
@@ -40,6 +44,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/platform/utils'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    书库工具栏（通用化）
@@ -70,7 +75,7 @@ const PRESETS: Record<string, Omit<FilterRule, 'id'>[]> = {
 /* ---------------- 取值编辑器（按字段类型 + 运算符形态） ---------------- */
 
 function ValueEditor({ rule }: { rule: FilterRule }) {
-  const { dispatch, optionsFor } = useLibrary()
+  const { dispatch, optionsFor } = useLibraryActions()
   const def = FIELDS[rule.field]
   const shape = OP_DEFS[rule.op]?.value ?? 'one'
   const set = (value: FilterRule['value']) =>
@@ -191,7 +196,7 @@ function ValueEditor({ rule }: { rule: FilterRule }) {
 /* ---------------- 筛选浮层 ---------------- */
 
 function FilterRuleRow({ rule }: { rule: FilterRule }) {
-  const { dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
   const ops = opsFor(rule.field)
 
   return (
@@ -249,7 +254,10 @@ function FilterRuleRow({ rule }: { rule: FilterRule }) {
 }
 
 function FilterPanel() {
-  const { state, dispatch, activeFilters } = useLibrary()
+  const { dispatch } = useLibraryActions()
+  const { activeFilters } = useActiveQuery()
+  const filters = useLibrarySelector((s) => s.filters)
+  const filterJoin = useLibrarySelector((s) => s.filterJoin)
 
   return (
     <div className="space-y-3">
@@ -262,7 +270,7 @@ function FilterPanel() {
               onClick={() => dispatch({ type: 'set-filter-join', join: j })}
               className={cn(
                 'rounded-md px-2 py-0.5 text-xs transition-colors',
-                state.filterJoin === j
+                filterJoin === j
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground',
               )}
@@ -301,10 +309,10 @@ function FilterPanel() {
       <div>
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">筛选条件</p>
         <div className="flex max-h-72 flex-col gap-2 overflow-auto pr-0.5">
-          {state.filters.length === 0 && (
+          {filters.length === 0 && (
             <p className="text-xs text-muted-foreground">还没有条件，点下面「添加条件」。</p>
           )}
-          {state.filters.map((r) => (
+          {filters.map((r) => (
             <FilterRuleRow key={r.id} rule={r} />
           ))}
         </div>
@@ -324,7 +332,7 @@ function FilterPanel() {
           size="sm"
           variant="ghost"
           className="h-7 text-xs"
-          disabled={state.filters.length === 0}
+          disabled={filters.length === 0}
           onClick={() => dispatch({ type: 'clear-filters' })}
         >
           清空
@@ -337,7 +345,8 @@ function FilterPanel() {
 /* ---------------- 排序浮层 ---------------- */
 
 function SortPanel() {
-  const { state, dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
+  const sort = useLibrarySelector((s) => s.sort)
 
   return (
     <div className="space-y-3">
@@ -345,10 +354,10 @@ function SortPanel() {
         多关键字排序：按顺序依次比较，靠前的优先级更高；空值恒排在最后。
       </p>
       <div className="flex flex-col gap-2">
-        {state.sort.length === 0 && (
+        {sort.length === 0 && (
           <p className="text-xs text-muted-foreground">没有排序条件（按原始顺序）。</p>
         )}
-        {state.sort.map((s: SortRule, i) => (
+        {sort.map((s: SortRule, i) => (
           <div
             key={`${s.field}-${i}`}
             data-sort-row={i}
@@ -399,7 +408,7 @@ function SortPanel() {
                 size="icon"
                 className="size-6"
                 title="下移"
-                disabled={i === state.sort.length - 1}
+                disabled={i === sort.length - 1}
                 onClick={() => dispatch({ type: 'move-sort', index: i, delta: 1 })}
               >
                 <ChevronDown className="size-3.5" />
@@ -433,7 +442,13 @@ function SortPanel() {
 /* ---------------- 工具栏 ---------------- */
 
 export function Toolbar() {
-  const { state, dispatch, activeFilters, activeSort } = useLibrary()
+  useRenderProbe('toolbar')
+  const { dispatch } = useLibraryActions()
+  const { activeFilters, activeSort } = useActiveQuery()
+  const search = useLibrarySelector((s) => s.search)
+  const filterJoin = useLibrarySelector((s) => s.filterJoin)
+  const groupBy = useLibrarySelector((s) => s.groupBy)
+  const view = useLibrarySelector((s) => s.view)
 
   const sortText = activeSort.length === 0 ? '排序' : activeSort.map((s) => s.text).join(' · ')
 
@@ -445,7 +460,7 @@ export function Toolbar() {
           <Input
             className="h-8 w-52 pl-8 focus-visible:ring-1 sm:w-60"
             placeholder="搜索书名 / 作者 / 出版社 / 标签…"
-            value={state.search}
+            value={search}
             onChange={(e) => dispatch({ type: 'set-search', q: e.target.value })}
           />
         </div>
@@ -486,7 +501,7 @@ export function Toolbar() {
         </Popover>
 
         <Select
-          value={state.groupBy}
+          value={groupBy}
           onValueChange={(v) => dispatch({ type: 'set-group', group: v as FieldKey | 'none' })}
         >
           <SelectTrigger className="h-8 w-[136px]" aria-label="分组">
@@ -513,7 +528,7 @@ export function Toolbar() {
                   onClick={() => dispatch({ type: 'set-view', view: v.view })}
                   className={cn(
                     'grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground',
-                    state.view === v.view && 'bg-background text-foreground shadow-sm',
+                    view === v.view && 'bg-background text-foreground shadow-sm',
                   )}
                 >
                   <Icon className="size-4" />
@@ -541,7 +556,7 @@ export function Toolbar() {
             <span key={f.id} className="inline-flex items-center gap-1">
               {i > 0 && (
                 <span className="font-mono text-[10px] text-muted-foreground">
-                  {state.filterJoin === 'and' ? '且' : '或'}
+                  {filterJoin === 'and' ? '且' : '或'}
                 </span>
               )}
               <button

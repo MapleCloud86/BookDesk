@@ -1,4 +1,4 @@
-import { useLibrary } from '@/modules/library'
+import { useLibraryActions, useLibrarySelector } from '@/modules/library'
 import { FORMAT_LABEL, type Book } from '@/modules/library'
 import { cn } from '@/platform/utils'
 
@@ -34,8 +34,9 @@ export function BookRef({
    */
   variant?: 'full' | 'token'
 }) {
-  const lib = useLibrary()
-  const book = given ?? lib.state.books.find((b) => b.title === title)
+  const books = useLibrarySelector((s) => s.books)
+  const { dispatch } = useLibraryActions()
+  const book = given ?? books.find((b) => b.title === title)
   const valid = !!book
 
   return (
@@ -58,7 +59,7 @@ export function BookRef({
           ? (e) => {
               e.stopPropagation()
               // 不直接进阅读页：在右侧属性栏展示这本书的数据（复用图书馆的属性页）
-              lib.dispatch({ type: 'inspect-book', id: book!.id })
+              dispatch({ type: 'inspect-book', id: book!.id })
             }
           : undefined
       }

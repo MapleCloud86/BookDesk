@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { navigate } from '@/platform/router'
-import { useLibrary } from '@/modules/library'
+import { useLibraryActions, useLibrarySelector } from '@/modules/library'
 import { useTheme } from '@/platform/theme'
 import { useSession } from '@/modules/chat'
 import { StewardSettingsForm, TrustSettings } from '@/modules/agent'
@@ -35,8 +35,7 @@ function PageHeader({ title, sub, extra }: { title: string; sub?: string; extra?
 /* ---------------- 笔记（当前只做入口占位） ---------------- */
 
 export function NotesPage() {
-  const lib = useLibrary()
-  const notes = lib.state.annotations
+  const notes = useLibrarySelector((s) => s.annotations)
   const books = new Set(notes.map((n) => n.documentId)).size
   const latest = [...notes].sort((a, b) => b.createdAt - a.createdAt)[0]
 
@@ -260,7 +259,9 @@ export function SkillsPage({ onUse }: { onUse?: (prompt: string) => void }) {
 /* ---------------- 设置 ---------------- */
 
 export function SettingsPage() {
-  const lib = useLibrary()
+  const { getState, dispatch } = useLibraryActions()
+  const bookCount = useLibrarySelector((s) => s.books.length)
+  const noteCount = useLibrarySelector((s) => s.annotations.length)
   const [theme, toggleTheme] = useTheme()
   const fileRef = useRef<HTMLInputElement>(null)
   const modeRef = useRef<'restore' | 'merge'>('restore')
@@ -293,7 +294,7 @@ export function SettingsPage() {
             书库、批注、会话与浏览偏好都存在浏览器 IndexedDB；可导出备份、恢复或合并导入。
           </p>
           <div className={s.row}>
-            <Button size="sm" className="gap-1.5" onClick={() => exportLibrary(lib.state)}>
+            <Button size="sm" className="gap-1.5" onClick={() => exportLibrary(getState())}>
               <Download className="size-4" />
               导出备份
             </Button>
@@ -329,12 +330,12 @@ export function SettingsPage() {
               onChange={(e) => {
                 const f = e.target.files?.[0]
                 e.target.value = ''
-                if (f) void importLibraryFile(f, modeRef.current, lib.state, lib.dispatch)
+                if (f) void importLibraryFile(f, modeRef.current, getState(), dispatch)
               }}
             />
           </div>
           <p className={s.sectionHint}>
-            当前：{lib.state.books.length} 本书 · {lib.state.annotations.length} 条批注
+            当前：{bookCount} 本书 · {noteCount} 条批注
           </p>
         </section>
 

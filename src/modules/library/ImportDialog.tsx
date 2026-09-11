@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckCircle2, Loader2, UploadCloud, XCircle } from 'lucide-react'
-import { useLibrary } from './store'
+import { useLibraryActions, useLibrarySelector } from './store'
 import { createBookFromFile } from './importers'
 import type { Book } from './types'
 import { FORMAT_ACCEPT } from './types'
@@ -15,6 +15,7 @@ import {
 } from '@/platform/ui/dialog'
 import { Button } from '@/platform/ui/button'
 import { cn } from '@/platform/utils'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    导入对话框（shadcn Dialog）· 拖拽 / 选择 epub、pdf
@@ -27,7 +28,9 @@ interface Result {
 }
 
 export function ImportDialog() {
-  const { state, dispatch } = useLibrary()
+  useRenderProbe('importDialog')
+  const { dispatch } = useLibraryActions()
+  const importOpen = useLibrarySelector((s) => s.importOpen)
   const [results, setResults] = useState<Result[]>([])
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -71,7 +74,7 @@ export function ImportDialog() {
   }
 
   return (
-    <Dialog open={state.importOpen} onOpenChange={(o) => dispatch({ type: 'toggle-import', open: o })}>
+    <Dialog open={importOpen} onOpenChange={(o) => dispatch({ type: 'toggle-import', open: o })}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>导入书籍</DialogTitle>

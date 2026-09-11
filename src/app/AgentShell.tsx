@@ -11,13 +11,14 @@ import {
   Wand2,
 } from 'lucide-react'
 import { useSession } from '@/modules/chat'
-import { useLibrary } from '@/modules/library'
+import { useInspectBookId, useLibraryActions } from '@/modules/library'
 import { Inspector } from '@/modules/library'
 import { navigate } from '@/platform/router'
 import { checkDshHealth } from '@/modules/agent'
 import { ConversationPane } from '@/modules/chat'
 import { cn } from '@/platform/utils'
 import s from './shell.module.css'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    壳层：左侧列表（对话 / 图书馆 / 笔记 / 插件 / Skill）
@@ -191,10 +192,11 @@ export function AgentShell({
   pendingPrompt: string | null
   onPendingConsumed: () => void
 }) {
+  useRenderProbe('agentShell')
   const [dshOk, setDshOk] = useState(false)
   const [railOpen, setRailOpen] = useState(false)
-  const lib = useLibrary()
-  const inspectId = lib.state.inspectBookId
+  const inspectId = useInspectBookId()
+  const { dispatch: libDispatch } = useLibraryActions()
 
   useEffect(() => {
     void checkDshHealth().then((h) => setDshOk(h.ok))
@@ -234,7 +236,7 @@ export function AgentShell({
       {inspectId && (
         <InspectPane
           id={inspectId}
-          onClose={() => lib.dispatch({ type: 'inspect-book', id: null })}
+          onClose={() => libDispatch({ type: 'inspect-book', id: null })}
         />
       )}
 

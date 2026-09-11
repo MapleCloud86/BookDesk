@@ -1,6 +1,8 @@
 import type { CSSProperties, MouseEvent } from 'react'
 import { BookOpen, MoreHorizontal, Star, Trash2 } from 'lucide-react'
-import { useLibrary } from './store'
+import { useLibraryActions, useLibrarySelector, useSelection, useVisibleBooks } from './store'
+import type { LibraryActions } from './store'
+import type { Category } from './types'
 import { navigate } from '@/platform/router'
 import type { Book } from './types'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
@@ -14,20 +16,21 @@ import {
   DropdownMenuTrigger,
 } from '@/platform/ui/dropdown-menu'
 import s from './views.module.css'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    书库中间列表视图：表格 / 列表 / 卡片（shadcn 行交互控件）
    ============================================================ */
 
-function categoryName(state: ReturnType<typeof useLibrary>['state'], id: string): string {
-  return state.categories.find((c) => c.id === id)?.name ?? '未分类'
+function categoryName(categories: Category[], id: string): string {
+  return categories.find((c) => c.id === id)?.name ?? '未分类'
 }
 
 function isMulti(e: MouseEvent): boolean {
   return e.metaKey || e.ctrlKey || e.shiftKey
 }
 
-function openBook(id: string, dispatch: ReturnType<typeof useLibrary>['dispatch']) {
+function openBook(id: string, dispatch: LibraryActions['dispatch']) {
   dispatch({ type: 'open-book', id })
   navigate(`#/read/${encodeURIComponent(id)}`)
 }
@@ -35,7 +38,7 @@ function openBook(id: string, dispatch: ReturnType<typeof useLibrary>['dispatch'
 /* ---- 行操作菜单（shadcn DropdownMenu） ---- */
 
 function RowMenu({ book }: { book: Book }) {
-  const { dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -75,7 +78,7 @@ function RowMenu({ book }: { book: Book }) {
 }
 
 function useHandlers() {
-  const { dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
   return {
     select: (e: MouseEvent, id: string) => {
       if (isMulti(e)) dispatch({ type: 'toggle-select', id })
@@ -89,7 +92,10 @@ function useHandlers() {
 /* ---------------- 表格视图 ---------------- */
 
 export function TableView() {
-  const { state, groups } = useLibrary()
+  useRenderProbe('table')
+  const { groups } = useVisibleBooks()
+  const selectedIds = useSelection()
+  const categories = useLibrarySelector((s) => s.categories)
   const h = useHandlers()
 
   return (
@@ -119,7 +125,7 @@ export function TableView() {
               </tr>
             )}
             {g.books.map((b, i) => {
-              const sel = state.selectedIds.includes(b.id)
+              const sel = selectedIds.includes(b.id)
               return (
                 <tr
                   key={b.id}
@@ -144,7 +150,7 @@ export function TableView() {
                   </td>
                   <td className={s.muted}>{b.author}</td>
                   <td><FormatBadge format={b.format} /></td>
-                  <td className={s.muted}>{categoryName(state, b.category)}</td>
+                  <td className={s.muted}>{categoryName(categories, b.category)}</td>
                   <td><TagChips tags={b.tags.slice(0, 2)} /></td>
                   <td><Progress value={b.progress} /></td>
                   <td><Stars value={b.rating} /></td>
@@ -167,7 +173,10 @@ export function TableView() {
 /* ---------------- 列表视图 ---------------- */
 
 export function ListView() {
-  const { state, groups } = useLibrary()
+  useRenderProbe('list')
+  const { groups } = useVisibleBooks()
+  const selectedIds = useSelection()
+  const categories = useLibrarySelector((s) => s.categories)
   const h = useHandlers()
 
   return (
@@ -180,7 +189,7 @@ export function ListView() {
             </div>
           )}
           {g.books.map((b, i) => {
-            const sel = state.selectedIds.includes(b.id)
+            const sel = selectedIds.includes(b.id)
             return (
               <div
                 key={b.id}
@@ -203,7 +212,7 @@ export function ListView() {
                     <span className={s.listTitle}>{b.title}</span>
                     <FormatBadge format={b.format} />
                   </div>
-                  <div className={s.listMeta}>{b.author} · {categoryName(state, b.category)}</div>
+                  <div className={s.listMeta}>{b.author} · {categoryName(categories, b.category)}</div>
                   <TagChips tags={b.tags.slice(0, 3)} />
                 </div>
                 <div className={s.listRight}>
@@ -228,7 +237,9 @@ export function ListView() {
 /* ---------------- 卡片视图 ---------------- */
 
 export function CardView() {
-  const { state, groups } = useLibrary()
+  useRenderProbe('card')
+  const { groups } = useVisibleBooks()
+  const selectedIds = useSelection()
   const h = useHandlers()
 
   return (
@@ -242,7 +253,7 @@ export function CardView() {
           )}
           <div className={s.cardGrid}>
             {g.books.map((b, i) => {
-              const sel = state.selectedIds.includes(b.id)
+              const sel = selectedIds.includes(b.id)
               return (
                 <div
                   key={b.id}

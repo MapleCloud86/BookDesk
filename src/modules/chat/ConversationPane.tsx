@@ -14,7 +14,7 @@ import {
   Wand2,
   Wrench,
 } from 'lucide-react'
-import { useLibrary } from '@/modules/library'
+import { useLibraryView } from '@/modules/library'
 import { FORMAT_LABEL, type Book } from '@/modules/library'
 import { useSession } from '@/modules/chat/session/store'
 import { applyStewardAction } from '@/modules/agent'
@@ -45,6 +45,7 @@ import {
 import { Trajectory } from './Trajectory'
 import s from '@/app/shell.module.css'
 import cv from './conversation.module.css'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    对话主区：会话头部 + 视图 Tab（对话 / 上下文 / 轨迹）
@@ -262,7 +263,9 @@ export function ConversationPane({
   /** 当前页签（写进上下文，让模型知道用户在看哪里） */
   section?: string
 }) {
-  const lib = useLibrary()
+  useRenderProbe('conversationPane')
+  // 只订阅对话真正要显示/计算的两块数据；发送时用 getState() 取一次性快照
+  const lib = useLibraryView()
   const session = useSession()
   const [tab, setTab] = useState<ViewTab>('chat')
   const [busy, setBusy] = useState(false)
@@ -477,7 +480,7 @@ export function ConversationPane({
     let undone = 0
     for (const it of [...items].reverse()) {
       if (!it.inverse) continue
-      const r = applyStewardAction(lib.state, lib.dispatch, it.inverse)
+      const r = applyStewardAction(lib.getState(), lib.dispatch, it.inverse)
       if (r.changed) undone += 1
     }
     session.append('batch.undone', { count: undone })
@@ -511,7 +514,7 @@ export function ConversationPane({
         destructive,
       })
       if (!auto) continue
-      const applied = applyStewardAction(lib.state, lib.dispatch, action)
+      const applied = applyStewardAction(lib.getState(), lib.dispatch, action)
       session.updateProposal(sug.id, 'applied', applied.summary)
       if (applied.changed) {
         autoItems.push({
@@ -558,7 +561,7 @@ export function ConversationPane({
       const result = await runAgent({
         driverId: driver.id,
         prompt,
-        state: lib.state,
+        state: lib.getState(),
         dispatch: lib.dispatch,
         contextExtra: {
           section,
@@ -612,7 +615,7 @@ export function ConversationPane({
       return
     }
     const a = action as StewardAction
-    const applied = applyStewardAction(lib.state, lib.dispatch, a)
+    const applied = applyStewardAction(lib.getState(), lib.dispatch, a)
     session.updateProposal(proposalId, 'applied', applied.summary)
     session.append('batch.applied', {
       items: [

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { WorkbenchProvider, useWorkbench } from '@/modules/reading/state'
-import { useLibrary } from '@/modules/library'
+import { useBook, useLibraryActions } from '@/modules/library'
 import { estimateReadingTime } from '@/modules/library'
 import type { Book } from '@/modules/library'
 import type { Block, OutlineItem, WorkbenchDocument } from '@/platform/contracts'
@@ -87,13 +87,13 @@ function PdfReading({ book }: { book: Book }) {
 
 function ReadingShell({ bookId }: { bookId: string }) {
   const { state, dispatch } = useWorkbench()
-  const lib = useLibrary()
+  const { dispatch: libDispatch } = useLibraryActions()
 
   // 同步阅读进度回书库
   const doc = state.documents.find((d) => d.id === bookId)
   const progress = doc?.progress ?? 0
   useEffect(() => {
-    if (doc) lib.dispatch({ type: 'set-progress', id: bookId, progress: doc.progress })
+    if (doc) libDispatch({ type: 'set-progress', id: bookId, progress: doc.progress })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, bookId])
 
@@ -136,8 +136,7 @@ function ReadingShell({ bookId }: { bookId: string }) {
 }
 
 export function ReadingView({ bookId }: { bookId: string }) {
-  const { state } = useLibrary()
-  const book = state.books.find((b) => b.id === bookId)
+  const book = useBook(bookId)
 
   if (!book) {
     return (

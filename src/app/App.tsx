@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { LibraryProvider } from '@/modules/library'
+import { DevProfiler } from '@/platform/dev-profiler'
 import { SessionProvider } from '@/modules/chat'
 import { AgentShell, type ShellSection } from '@/app/AgentShell'
 import { HomePage } from '@/modules/library'
@@ -9,6 +10,7 @@ import { NotesPage, PluginsPage, SettingsPage, SkillsPage } from '@/app/pages/pa
 import { Toaster } from '@/platform/ui/sonner'
 import s from './App.module.css'
 import { TooltipProvider } from '@/platform/ui/tooltip'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /** 轻量哈希路由
  *  壳层（左栏 + 右主区）：#/ 对话 · #/library 图书馆 · #/notes 笔记
@@ -34,6 +36,7 @@ const ROUTES: { prefix: string; section: ShellSection }[] = [
 ]
 
 function Router() {
+  useRenderProbe('router')
   const route = useHashRoute()
   const [skillPrompt, setSkillPrompt] = useState<string | null>(null)
 
@@ -57,13 +60,14 @@ function Router() {
   const section: ShellSection = matched ? matched.section : 'chat'
 
   let page: ReactNode = null
-  if (section === 'library') page = <HomePage />
+  if (section === 'library') page = <DevProfiler id="library"><HomePage /></DevProfiler>
   else if (section === 'notes') page = <NotesPage />
   else if (section === 'plugins') page = <PluginsPage />
   else if (section === 'skills') page = <SkillsPage onUse={setSkillPrompt} />
   else if (section === 'settings') page = <SettingsPage />
 
   return (
+    <DevProfiler id="shell">
     <AgentShell
       active={section}
       pendingPrompt={skillPrompt}
@@ -71,10 +75,12 @@ function Router() {
     >
       {page}
     </AgentShell>
+    </DevProfiler>
   )
 }
 
 export default function App() {
+  useRenderProbe('app')
   return (
     <LibraryProvider>
       <SessionProvider>

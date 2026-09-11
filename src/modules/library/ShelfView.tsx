@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { useLibrary } from './store'
+import { useLibraryActions, useSelection, useVisibleBooks } from './store'
 import { navigate } from '@/platform/router'
 import { loadShelfCamera, saveShelfCamera } from '@/modules/library/storage'
 import type { BookFormat } from './types'
@@ -73,14 +73,15 @@ interface HoverInfo {
 }
 
 export function ShelfView() {
-  const { state, dispatch, visibleBooks } = useLibrary()
+  const { dispatch } = useLibraryActions()
+  const { books: visibleBooks } = useVisibleBooks()
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const refsRef = useRef<SceneRefs | null>(null)
   const [hover, setHover] = useState<HoverInfo | null>(null)
 
   const books = visibleBooks
-  const selectedIds = state.selectedIds
+  const selectedIds = useSelection()
 
   // 场景初始化（一次）
   useEffect(() => {

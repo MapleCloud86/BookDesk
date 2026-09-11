@@ -16,8 +16,26 @@
 
 /* ---------------- 状态与动作（agent 需要按动作类型落地） ---------------- */
 
-export { LibraryProvider, useLibrary } from './store'
-export type { LibraryApi } from './store'
+export {
+  LibraryProvider,
+  // 细粒度订阅（新代码优先用这些）
+  useLibrarySelector,
+  useLibraryState,
+  useLibraryStatus,
+  useLibraryActions,
+  useLibraryView,
+  useVisibleBooks,
+  useSelection,
+  useSelectedBooks,
+  useLibraryStats,
+  useActiveQuery,
+  useInspectBookId,
+  useBook,
+  shallowEqual,
+  // 迁移期兼容的全量订阅
+  useLibrary,
+} from './store'
+export type { LibraryApi, LibraryActions, LibraryStore } from './store'
 export type { LibraryState, LibraryAction } from './reducer'
 
 /* ---------------- 实体与类型 ---------------- */

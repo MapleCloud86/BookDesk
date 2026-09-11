@@ -1,12 +1,19 @@
-import { lazy, Suspense, useRef } from 'react'
+import { lazy, memo, Suspense, useRef } from 'react'
 import { Database, Download, Merge, TriangleAlert, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { useLibrary } from './store'
+import { selectVisible } from './selectors'
+import {
+  useLibraryActions,
+  useLibrarySelector,
+  useLibraryStats,
+  useLibraryStatus,
+  useSelectedBooks,
+} from './store'
 import { useTheme } from '@/platform/theme'
-import { Toolbar } from './Toolbar'
-import { Inspector } from './Inspector'
-import { ImportDialog } from './ImportDialog'
-import { TableView, ListView, CardView } from './views'
+import { Toolbar as ToolbarBase } from './Toolbar'
+import { Inspector as InspectorBase } from './Inspector'
+import { ImportDialog as ImportDialogBase } from './ImportDialog'
+import { TableView as TableViewBase, ListView as ListViewBase, CardView as CardViewBase } from './views'
 import { Button } from '@/platform/ui/button'
 import {
   DropdownMenu,
@@ -18,9 +25,19 @@ import {
 import { buildBackup, parseBackup } from './backup'
 import { IconBook, IconMoon, IconSun } from '@/platform/ui/icons'
 import s from './HomePage.module.css'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 // 3D 书架（three.js）按需加载，避免拖慢首页首屏
 const ShelfView = lazy(() => import('./ShelfView').then((m) => ({ default: m.ShelfView })))
+
+/* 重子组件一律 memo：它们各自通过细粒度 hooks 订阅自己需要的切片，
+   父组件（首页）重渲染时不再连带它们重渲染。 */
+const Toolbar = memo(ToolbarBase)
+const Inspector = memo(InspectorBase)
+const TableView = memo(TableViewBase)
+const ListView = memo(ListViewBase)
+const CardView = memo(CardViewBase)
+const ImportDialog = memo(ImportDialogBase)
 
 /* ============================================================
    首页 · 书籍管理（三列布局）
@@ -28,23 +45,29 @@ const ShelfView = lazy(() => import('./ShelfView').then((m) => ({ default: m.She
    ============================================================ */
 
 export function HomePage() {
-  const { state, visibleBooks, selectedBooks, stats, dispatch, persistError } = useLibrary()
+  useRenderProbe('homePage')
+  // 细粒度订阅：弹窗开关 / 选中态之类的变化不再牵动整页
+  const { dispatch, getState } = useLibraryActions()
+  const { persistError } = useLibraryStatus()
+  const visibleCount = useLibrarySelector((s) => selectVisible(s).books.length)
+  const selectedBooks = useSelectedBooks()
+  const stats = useLibraryStats()
+  const view = useLibrarySelector((s) => s.view)
   const [theme, toggleTheme] = useTheme()
   const fileRef = useRef<HTMLInputElement>(null)
   const modeRef = useRef<'restore' | 'merge'>('restore')
 
-  const view = state.view
-
   const exportBackup = () => {
+    const live = getState()
     const backup = buildBackup({
-      books: state.books,
-      categories: state.categories,
-      annotations: state.annotations,
-      filters: state.filters,
-      filterJoin: state.filterJoin,
-      sort: state.sort,
-      groupBy: state.groupBy,
-      view: state.view,
+      books: live.books,
+      categories: live.categories,
+      annotations: live.annotations,
+      filters: live.filters,
+      filterJoin: live.filterJoin,
+      sort: live.sort,
+      groupBy: live.groupBy,
+      view: live.view,
     })
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -56,7 +79,7 @@ export function HomePage() {
     a.click()
     URL.revokeObjectURL(url)
     toast.success('备份已导出', {
-      description: `${state.books.length} 本书 · ${state.categories.length} 个分类`,
+      description: `${live.books.length} 本书 · ${live.categories.length} 个分类`,
     })
   }
 
@@ -70,11 +93,11 @@ export function HomePage() {
       return
     }
     if (modeRef.current === 'restore') {
-      if (!window.confirm(`从备份恢复将替换当前书库（共 ${state.books.length} 本），继续？`)) return
+      if (!window.confirm(`从备份恢复将替换当前书库（共 ${getState().books.length} 本），继续？`)) return
       dispatch({ type: 'hydrate', snapshot: parsed.snapshot })
       toast.success('已恢复备份', { description: `${parsed.snapshot.books.length} 本书已载入` })
     } else {
-      const known = new Set(state.books.map((b) => b.id))
+      const known = new Set(getState().books.map((b) => b.id))
       const added = parsed.snapshot.books.filter((b) => !known.has(b.id))
       dispatch({
         type: 'merge-snapshot',
@@ -161,18 +184,18 @@ export function HomePage() {
           <Toolbar />
           <div className={s.viewport}>
             <div key={view} className={`${s.viewWrap} anim-view`}>
-            {visibleBooks.length === 0 ? (
+            {visibleCount === 0 ? (
               <div className={s.empty}>
                 <IconBook size={30} className={s.emptyIcon} />
                 <p className={s.emptyTitle}>
-                  {state.books.length === 0 ? '书库还是空的' : '没有符合条件的书籍'}
+                  {stats.total === 0 ? '书库还是空的' : '没有符合条件的书籍'}
                 </p>
                 <p className={s.emptyHint}>
-                  {state.books.length === 0
+                  {stats.total === 0
                     ? '导入你的第一本 EPUB 或 PDF 开始阅读。'
                     : '试试调整搜索、筛选或分类条件。'}
                 </p>
-                {state.books.length === 0 ? (
+                {stats.total === 0 ? (
                   <Button onClick={() => dispatch({ type: 'toggle-import', open: true })}>
                     <Upload className="size-4" />
                     导入书籍
@@ -216,7 +239,8 @@ export function HomePage() {
         )}
       </div>
 
-      {state.importOpen && <ImportDialog />}
+      {/* 常驻挂载：开关由 ImportDialog 自己订阅，首页不因此重渲染 */}
+      <ImportDialog />
     </div>
   )
 }

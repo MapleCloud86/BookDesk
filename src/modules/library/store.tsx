@@ -1,11 +1,12 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import type { Book } from './types'
@@ -17,7 +18,6 @@ import {
   selectAnnotationsFor,
   selectFieldCtx,
   selectFieldOptions,
-  selectSelectedBooks,
   selectStats,
   selectVisible,
 } from './selectors'
@@ -35,48 +35,239 @@ import { stripFileUrl } from './backup'
 import { reducer, type LibraryAction, type LibraryState } from './reducer'
 
 /* ============================================================
-   图书管理 · Provider（订阅状态 + 派生选择器 + 持久化 effect）
-   纯状态与动作在 reducer.ts；持久化键位在 storage.ts。
+   图书管理 · 状态订阅
+
+   为什么不用单个 React context：`LibraryApi` 一个 value 涵盖状态 + 派生 + 操作，
+   任何变化（含选中一本书、开关导入弹窗）都会让全部消费者重渲染，且把
+   "搜索 → 筛选 → 排序 → 分组"整条派生管线压在同一个 useMemo 里。
+
+   现在改为：**外部小 store + useSyncExternalStore 选择器订阅**
+     · 组件只订阅自己真正需要的切片（含自定义相等函数），无关变化不再重渲染；
+     · 派生用 useMemo 按依赖切片计算，选中/弹窗这类变化不再触发重算；
+     · 操作（dispatch / optionsFor / annotationsFor）是稳定引用，只订阅操作的组件永不重渲染；
+     · 需要"一次性读当前状态"（如发消息时）用 getState()，不必订阅。
    ============================================================ */
 
-/* ---------------- 派生选择器 ---------------- */
+type Listener = () => void
 
-export interface LibraryApi {
-  state: LibraryState
-  dispatch: React.Dispatch<LibraryAction>
-  ready: boolean
-  /** 本地持久化失败提示（null = 一切正常） */
-  persistError: string | null
-  visibleBooks: Book[]
-  groups: BookGroup[]
-  selectedBooks: Book[]
-  stats: { total: number; read: number; avgProgress: number }
-  /** 已生效的筛选条件（人话描述，用于活动条件条） */
-  activeFilters: { id: string; text: string }[]
-  activeSort: { index: number; text: string }[]
-  /** 字段可选项（枚举/标签的候选取值） */
-  optionsFor: (field: FieldKey) => { value: string; label: string; count: number }[]
-  /** 某本书的批注/笔记（按时间升序） */
-  annotationsFor: (documentId: string) => Annotation[]
+export interface LibraryStore {
+  getState(): LibraryState
+  dispatch(action: LibraryAction): void
+  subscribe(listener: Listener): () => void
 }
 
-const LibraryContext = createContext<LibraryApi | null>(null)
+function createLibraryStore(initial: LibraryState): LibraryStore {
+  let state = initial
+  const listeners = new Set<Listener>()
+  return {
+    getState: () => state,
+    dispatch(action) {
+      const next = reducer(state, action)
+      if (next === state) return
+      state = next
+      for (const l of [...listeners]) l()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+/* ---------------- 上下文：store（稳定）· 状态标志 · 操作 ---------------- */
+
+const StoreContext = createContext<LibraryStore | null>(null)
+const StatusContext = createContext<{ ready: boolean; persistError: string | null }>({
+  ready: true,
+  persistError: null,
+})
+
+function useStore(): LibraryStore {
+  const store = useContext(StoreContext)
+  if (!store) throw new Error('useLibrary* 必须在 <LibraryProvider> 内使用')
+  return store
+}
+
+/** 浅比较：对象/数组形状的切片用得上（默认是 Object.is） */
+export function shallowEqual<T>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  const ka = Object.keys(a as object)
+  const kb = Object.keys(b as object)
+  if (ka.length !== kb.length) return false
+  return ka.every((k) => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
+/**
+ * 选择器订阅：只在选中值发生（按 isEqual 判定）变化时重渲染。
+ * 实现遵循 useSyncExternalStore 的 with-selector 模式，带快照缓存，避免无限重渲染。
+ */
+export function useLibrarySelector<T>(
+  selector: (state: LibraryState) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is,
+): T {
+  const store = useStore()
+  const selectorRef = useRef(selector)
+  selectorRef.current = selector
+  const isEqualRef = useRef(isEqual)
+  isEqualRef.current = isEqual
+  const memo = useRef<{ state: LibraryState; value: T } | null>(null)
+
+  const getSnapshot = useCallback(() => {
+    const state = store.getState()
+    const m = memo.current
+    if (m && m.state === state) return m.value
+    const next = selectorRef.current(state)
+    if (m && isEqualRef.current(m.value, next)) {
+      memo.current = { state, value: m.value }
+      return m.value
+    }
+    memo.current = { state, value: next }
+    return next
+  }, [store])
+
+  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot)
+}
+
+/* ---------------- 细粒度 hooks ---------------- */
+
+/** 完整状态订阅（全量重渲染，尽量别用；迁移期兼容旧调用） */
+export function useLibraryState(): LibraryState {
+  return useLibrarySelector((s) => s)
+}
+
+/** 状态标志：ready / persistError（变化极少） */
+export function useLibraryStatus(): { ready: boolean; persistError: string | null } {
+  return useContext(StatusContext)
+}
+
+export interface LibraryActions {
+  dispatch(action: LibraryAction): void
+  /** 一次性读取当前状态（不订阅，用于发消息、批量动作等） */
+  getState(): LibraryState
+  optionsFor(field: FieldKey): { value: string; label: string; count: number }[]
+  annotationsFor(documentId: string): Annotation[]
+}
+
+/** 操作集合：引用稳定，只订阅操作的组件永不因数据变化重渲染 */
+export function useLibraryActions(): LibraryActions {
+  const store = useStore()
+  return useMemo<LibraryActions>(
+    () => ({
+      dispatch: (action) => store.dispatch(action),
+      getState: () => store.getState(),
+      optionsFor: (field) => {
+        const state = store.getState()
+        return selectFieldOptions(state, field, selectFieldCtx(state))
+      },
+      annotationsFor: (documentId) => selectAnnotationsFor(store.getState().annotations, documentId),
+    }),
+    [store],
+  )
+}
+
+/** 当前视图可见的书与分组：只随"查询相关切片 / 书库数据"变化而重算 */
+export function useVisibleBooks(): { books: Book[]; groups: BookGroup[] } {
+  const books = useLibrarySelector((s) => s.books)
+  const search = useLibrarySelector((s) => s.search)
+  const filters = useLibrarySelector((s) => s.filters)
+  const filterJoin = useLibrarySelector((s) => s.filterJoin)
+  const sort = useLibrarySelector((s) => s.sort)
+  const groupBy = useLibrarySelector((s) => s.groupBy)
+  const categories = useLibrarySelector((s) => s.categories)
+  const annotations = useLibrarySelector((s) => s.annotations)
+  return useMemo(
+    () => selectVisible({ books, search, filters, filterJoin, sort, groupBy, categories, annotations } as LibraryState),
+    [books, search, filters, filterJoin, sort, groupBy, categories, annotations],
+  )
+}
+
+/** 选择态：只订阅 selectedIds */
+export function useSelection(): string[] {
+  return useLibrarySelector((s) => s.selectedIds)
+}
+
+/** 选中的书（多选批量操作） */
+export function useSelectedBooks(): Book[] {
+  const selectedIds = useSelection()
+  const books = useLibrarySelector((s) => s.books)
+  return useMemo(() => books.filter((b) => selectedIds.includes(b.id)), [books, selectedIds])
+}
+
+/** 书库统计 */
+export function useLibraryStats(): { total: number; read: number; avgProgress: number } {
+  const books = useLibrarySelector((s) => s.books)
+  return useMemo(() => selectStats(books), [books])
+}
+
+/** 生效中的查询（条件条 / 排序文案） */
+export function useActiveQuery(): {
+  activeFilters: { id: string; text: string }[]
+  activeSort: { index: number; text: string }[]
+} {
+  const filters = useLibrarySelector((s) => s.filters)
+  const filterJoin = useLibrarySelector((s) => s.filterJoin)
+  const sort = useLibrarySelector((s) => s.sort)
+  const categories = useLibrarySelector((s) => s.categories)
+  const annotations = useLibrarySelector((s) => s.annotations)
+  return useMemo(() => {
+    const state = { filters, filterJoin, sort, categories, annotations } as LibraryState
+    return { activeFilters: selectActiveFilters(state), activeSort: selectActiveSort(state) }
+  }, [filters, filterJoin, sort, categories, annotations])
+}
+
+/** 正在检视的书（对话里点书籍实体 → 右侧属性栏） */
+export function useInspectBookId(): string | null {
+  return useLibrarySelector((s) => s.inspectBookId)
+}
+
+/** 单本书（按 id；书库数据不变则引用不变） */
+export function useBook(id: string | null): Book | null {
+  const books = useLibrarySelector((s) => s.books)
+  return useMemo(() => (id ? (books.find((b) => b.id === id) ?? null) : null), [books, id])
+}
+
+/**
+ * 对话主区需要的组合视图：书库书目（@ 提及候选）+ 批注（上下文 Tab）+ 当前视图名。
+ * 这三块之外的书库变化（选中、筛选、弹窗）不会牵动对话。
+ */
+export function useLibraryView(): {
+  state: { books: Book[]; annotations: Annotation[]; view: string }
+  dispatch: LibraryActions['dispatch']
+  getState: LibraryActions['getState']
+} {
+  const books = useLibrarySelector((s) => s.books)
+  const annotations = useLibrarySelector((s) => s.annotations)
+  const view = useLibrarySelector((s) => s.view)
+  const actions = useLibraryActions()
+  const state = useMemo(() => ({ books, annotations, view }), [books, annotations, view])
+  return { state, dispatch: actions.dispatch, getState: actions.getState }
+}
+
+/* ---------------- Provider ---------------- */
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, (): LibraryState => ({
-    books: seedBooks,
-    categories: seedCategories,
-    annotations: [],
-    selectedIds: [],
-    filters: [],
-    filterJoin: 'and',
-    sort: [{ field: 'addedAt', dir: 'desc' }],
-    groupBy: 'none',
-    search: '',
-    view: 'card',
-    importOpen: false,
-    inspectBookId: null,
-  }))
+  const storeRef = useRef<LibraryStore | null>(null)
+  if (!storeRef.current) {
+    storeRef.current = createLibraryStore({
+      books: seedBooks,
+      categories: seedCategories,
+      annotations: [],
+      selectedIds: [],
+      filters: [],
+      filterJoin: 'and',
+      sort: [{ field: 'addedAt', dir: 'desc' }],
+      groupBy: 'none',
+      search: '',
+      view: 'card',
+      importOpen: false,
+      inspectBookId: null,
+    })
+  }
+  const store = storeRef.current
+
   const [ready, setReady] = useState(false)
   /** 本地写入失败的提示（配额不足 / 浏览器限制），不静默失败 */
   const [persistError, setPersistError] = useState<string | null>(null)
@@ -96,78 +287,86 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           if (ok) clearLegacySnapshot()
         }
       }
-      if (snap) dispatch({ type: 'hydrate', snapshot: snap })
+      if (snap) store.dispatch({ type: 'hydrate', snapshot: snap })
       // 偏好覆盖快照里的查询条件：小键才是「上次离开时的样子」的事实源
-      if (prefs) dispatch({ type: 'apply-prefs', prefs })
+      if (prefs) store.dispatch({ type: 'apply-prefs', prefs })
       setReady(true)
     })()
-  }, [])
+  }, [store])
 
-  // 写入 IndexedDB（防抖）
+  /* 持久化：在 provider 内直接订阅 store（不经 context），
+     按"要落库的切片"做浅比较——选中态 / 弹窗开关这类变化不再触发写盘，
+     provider 自身也不会因为数据变化而重渲染。 */
   useEffect(() => {
     if (!ready) return
-    const t = window.setTimeout(() => {
-      void saveLibrarySnapshot({
-        books: state.books.map(stripFileUrl),
-        categories: state.categories,
-        annotations: state.annotations,
-        filters: state.filters,
-        filterJoin: state.filterJoin,
-        sort: state.sort,
-        groupBy: state.groupBy,
-        view: state.view,
-      }).then((ok) => setPersistError(ok ? null : '书库未能写入本地存储（空间不足或被浏览器限制）'))
-    }, 150)
-    return () => window.clearTimeout(t)
-  }, [
-    ready,
-    state.books,
-    state.categories,
-    state.annotations,
-    state.filters,
-    state.filterJoin,
-    state.sort,
-    state.groupBy,
-    state.view,
-  ])
+    const pickSnapshot = (s: LibraryState) => ({
+      books: s.books,
+      categories: s.categories,
+      annotations: s.annotations,
+      filters: s.filters,
+      filterJoin: s.filterJoin,
+      sort: s.sort,
+      groupBy: s.groupBy,
+      view: s.view,
+    })
+    const pickPrefs = (s: LibraryState) => ({
+      filters: s.filters,
+      filterJoin: s.filterJoin,
+      sort: s.sort,
+      groupBy: s.groupBy,
+      view: s.view,
+      search: s.search,
+    })
 
-  // 浏览偏好单独落库（小键、写得勤）：与书库大快照互不牵连
-  useEffect(() => {
-    if (!ready) return
-    const t = window.setTimeout(() => {
-      void saveLibraryPrefs({
-        version: 1,
-        filters: state.filters,
-        filterJoin: state.filterJoin,
-        sort: state.sort,
-        groupBy: state.groupBy,
-        view: state.view,
-        search: state.search,
-        updatedAt: Date.now(),
-      }).then((ok) => setPersistError(ok ? null : '浏览偏好未能写入本地存储'))
-    }, 150)
-    return () => window.clearTimeout(t)
-  }, [ready, state.filters, state.filterJoin, state.sort, state.groupBy, state.view, state.search])
+    let snapshotTimer = 0
+    let prefsTimer = 0
+    let lastSnapshot = pickSnapshot(store.getState())
+    let lastPrefs = pickPrefs(store.getState())
 
-  const api = useMemo<LibraryApi>(() => {
-    const fieldCtx = selectFieldCtx(state)
-    const { books, groups } = selectVisible(state, fieldCtx)
-
-    return {
-      state,
-      dispatch,
-      ready,
-      persistError,
-      visibleBooks: books,
-      groups,
-      selectedBooks: selectSelectedBooks(state),
-      stats: selectStats(state.books),
-      activeFilters: selectActiveFilters(state, fieldCtx),
-      activeSort: selectActiveSort(state),
-      optionsFor: (field: FieldKey) => selectFieldOptions(state, field, fieldCtx),
-      annotationsFor: (documentId: string) => selectAnnotationsFor(state.annotations, documentId),
+    const flushSnapshot = () => {
+      const slice = lastSnapshot
+      void saveLibrarySnapshot({ ...slice, books: slice.books.map(stripFileUrl) }).then((ok) =>
+        setPersistError(ok ? null : '书库未能写入本地存储（空间不足或被浏览器限制）'),
+      )
     }
-  }, [state, ready, persistError])
+    const flushPrefs = () => {
+      void saveLibraryPrefs({ version: 1, ...lastPrefs, updatedAt: Date.now() }).then((ok) =>
+        setPersistError(ok ? null : '浏览偏好未能写入本地存储'),
+      )
+    }
+
+    const unsubscribe = store.subscribe(() => {
+      const state = store.getState()
+
+      const snapshot = pickSnapshot(state)
+      if (!shallowEqual(snapshot, lastSnapshot)) {
+        lastSnapshot = snapshot
+        window.clearTimeout(snapshotTimer)
+        snapshotTimer = window.setTimeout(flushSnapshot, 150)
+      }
+
+      const prefs = pickPrefs(state)
+      if (!shallowEqual(prefs, lastPrefs)) {
+        lastPrefs = prefs
+        window.clearTimeout(prefsTimer)
+        prefsTimer = window.setTimeout(flushPrefs, 150)
+      }
+    })
+
+    return () => {
+      unsubscribe()
+      window.clearTimeout(snapshotTimer)
+      window.clearTimeout(prefsTimer)
+    }
+  }, [ready, store])
+
+  const status = useMemo(() => ({ ready, persistError }), [ready, persistError])
+
+  const tree = (
+    <StatusContext.Provider value={status}>
+      <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+    </StatusContext.Provider>
+  )
 
   if (!ready) {
     return (
@@ -183,16 +382,39 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
             <p className="text-xs">正在打开书库…</p>
           </div>
         </div>
-        <LibraryContext.Provider value={api}>{children}</LibraryContext.Provider>
+        {tree}
       </>
     )
   }
 
-  return <LibraryContext.Provider value={api}>{children}</LibraryContext.Provider>
+  return tree
 }
 
+/* ---------------- 迁移期兼容：全量订阅的旧 API ---------------- */
+
+export interface LibraryApi extends LibraryActions {
+  state: LibraryState
+  ready: boolean
+  persistError: string | null
+  visibleBooks: Book[]
+  groups: BookGroup[]
+  selectedBooks: Book[]
+  stats: { total: number; read: number; avgProgress: number }
+  activeFilters: { id: string; text: string }[]
+  activeSort: { index: number; text: string }[]
+}
+
+/**
+ * @deprecated 全量订阅：任何状态变化都会重渲染本组件。
+ * 新代码请用 useLibrarySelector / useVisibleBooks / useSelection / useLibraryActions 等细粒度 hooks。
+ */
 export function useLibrary(): LibraryApi {
-  const ctx = useContext(LibraryContext)
-  if (!ctx) throw new Error('useLibrary 必须在 <LibraryProvider> 内使用')
-  return ctx
+  const state = useLibraryState()
+  const actions = useLibraryActions()
+  const status = useLibraryStatus()
+  const { books: visibleBooks, groups } = useVisibleBooks()
+  const selectedBooks = useSelectedBooks()
+  const stats = useLibraryStats()
+  const { activeFilters, activeSort } = useActiveQuery()
+  return { ...actions, ...status, state, visibleBooks, groups, selectedBooks, stats, activeFilters, activeSort }
 }

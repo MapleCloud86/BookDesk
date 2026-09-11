@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { BookOpen, Plus, Trash2, X } from 'lucide-react'
-import { useLibrary } from './store'
+import {
+  useLibraryActions,
+  useLibrarySelector,
+  useSelectedBooks,
+} from './store'
 import { navigate } from '@/platform/router'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
 import { formatBytes } from './books'
@@ -14,6 +18,7 @@ import {
   SelectValue,
 } from '@/platform/ui/select'
 import s from './Inspector.module.css'
+import { useRenderProbe } from '@/platform/dev-profiler'
 
 /* ============================================================
    右侧：书籍属性（单本）/ 批量操作（多选）· shadcn 风格
@@ -30,7 +35,7 @@ function Field({ label, value }: { label: string; value?: string | number }) {
 }
 
 function TagEditor({ book }: { book: Book }) {
-  const { dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
   const [v, setV] = useState('')
   const commit = () => {
     if (v.trim()) dispatch({ type: 'add-tag', id: book.id, tag: v })
@@ -62,7 +67,8 @@ function TagEditor({ book }: { book: Book }) {
 }
 
 function Single({ book }: { book: Book }) {
-  const { state, dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
+  const categories = useLibrarySelector((s) => s.categories)
   return (
     <div className={s.single}>
       <div className={s.hero}>
@@ -122,7 +128,7 @@ function Single({ book }: { book: Book }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {state.categories.map((c) => (
+            {categories.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 {c.name}
               </SelectItem>
@@ -158,7 +164,8 @@ function Single({ book }: { book: Book }) {
 }
 
 function Batch({ books }: { books: Book[] }) {
-  const { state, dispatch } = useLibrary()
+  const { dispatch } = useLibraryActions()
+  const categories = useLibrarySelector((s) => s.categories)
   const [tag, setTag] = useState('')
   const [cat, setCat] = useState('')
   const applyTag = (t: string) => {
@@ -208,7 +215,7 @@ function Batch({ books }: { books: Book[] }) {
               <SelectValue placeholder="选择分类…" />
             </SelectTrigger>
             <SelectContent>
-              {state.categories.map((c) => (
+              {categories.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.name}
                 </SelectItem>
@@ -255,10 +262,12 @@ export function Inspector({
   bookIds?: string[]
   onClose?: () => void
 }) {
-  const { state, selectedBooks } = useLibrary()
+  useRenderProbe('inspector')
+  const selectedBooks = useSelectedBooks()
+  const allBooks = useLibrarySelector((s) => s.books)
   const books = bookIds
     ? bookIds
-        .map((id) => state.books.find((b) => b.id === id))
+        .map((id) => allBooks.find((b) => b.id === id))
         .filter((b): b is Book => !!b)
     : selectedBooks
   if (books.length === 0) return null
