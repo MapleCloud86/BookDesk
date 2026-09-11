@@ -27,32 +27,47 @@ npm run preview    # 预览构建产物
 
 ## 架构：一切皆面板
 
-内核只做三件事：**注册、调度、注入状态**。所有能力都是插件。
+**模块化的主维度是业务实体**（图书 / 笔记 / 阅读 / 对话 / 华安），技术分层只是模块内部的实现细节。
+每个模块拥有自己的实体与状态，对外只暴露一个端口 `index.ts`；跨模块必须走端口，规则由 `scripts/check-boundaries.mjs`
+在 `npm run build` 里强制校验（违规即构建失败）。
 
 ```
-src/shell/           —— 壳层：左栏（主功能区 + 历史对话）+ 对话主区（视图 Tab）
-src/session/         —— 会话与 append-only 事件流（IndexedDB）
-src/pages/           —— 右主区页面（笔记占位 / 插件 / Skill / 设置）
+src/
+  platform/          —— 平台层：注册表、扩展契约、UI 原语、通用 KV、主题、路由、面板宿主契约
+    contracts.ts       扩展契约（Reader / Panel / Command / Agent）
+    content.ts         跨模块共享的内容模型（Document / Block / Outline）
+    panel-host.tsx     面板宿主契约（文档 + 批注交互 + 跳转）
+    registry.ts        模块级注册表（幂等注册）
+    slots.tsx          插槽渲染
+    ui/                shadcn 原语 + 图标
+    storage/kv.ts      通用键值存储（不认识任何业务类型）
+    theme.tsx · router.ts · utils.ts · prefs.ts
 
-src/library/         —— 书籍库（图书馆页）
-  store.tsx           书籍状态 + IndexedDB 持久化 + 派生选择器
-  HomePage.tsx        书籍管理主体页面（工具栏 / 视图 / 属性栏）
-  views.tsx           表格 / 列表 / 卡片视图
-  ShelfView.tsx       3D 书架（three.js，按需懒加载）
-  importers/          导入器（epub 解包 / pdf）
+  modules/
+    library/         —— 图书管理：Book / Category · 字段注册表 · 查询引擎 · 四视图 · 属性栏 · 导入 · 备份 · 种子
+      index.ts          端口：useLibrary / 查询引擎 / Inspector / HomePage / 存储与备份
+      reducer.ts        状态与动作（纯函数）
+      selectors.ts      派生选择器（纯函数，可在 Node 直接单测）
+      storage.ts        键位：library / library:prefs / library:shelf + 旧版迁移
+    notes/           —— 笔记（**预留**）：只放 Annotation 类型 + NotesPort 契约 + 批注面板；实现暂由 library 代管
+    reading/         —— 阅读：工作台状态 · 阅读器（按 kind 分发）· 目录 / 引用面板 · 阅读外壳 · 命令面板
+    chat/            —— 对话：会话与 append-only 事件流 · 对话主区（三视图 Tab）· 轨迹 · 书籍实体与 @ 提及 · Markdown
+    agent/           —— 华安：多步循环 · 9 只读工具 · 12 结构化动作 · 信任档 · 上下文拼装 · 驱动 · 内置技能
 
-src/core/            —— 内核（不承载具体业务能力）
-  types.ts            扩展契约（Reader / Panel / Command / Agent / Document）
-  registry.ts         模块级注册表（幂等注册）
-  store.tsx           阅读运行时状态 + useWorkbench() + AgentHost
-  slots.tsx           插槽渲染
-
-src/plugins/         —— 阅读工作台内置插件（皆通过 register* 接入）
-  reader/             阅读器（按内容 kind 插拔）
-  toc/                目录面板（left 插槽）
-  notes/              批注面板（right 插槽）
-  references/         引用面板（right 插槽）
+  app/               —— 装配层：App 路由 · 左栏壳层 · 页面（笔记 / 插件 / Skill / 设置）· 插件引导 · 系统架构页
+  styles/            —— 设计令牌（tokens / dsh-surface / base / shadcn）
 ```
+
+依赖白名单（由校验脚本强制）：
+
+| 模块 | 允许依赖 |
+| --- | --- |
+| library | notes（仅 Annotation 类型）· platform |
+| notes（预留） | library（迁移期：端口实现委托）· reading（迁移期）· platform |
+| reading | library · notes · platform |
+| chat | agent · library · notes · platform |
+| agent | library（经 AgentDataPort 只读面）· notes · platform |
+| app | 任意模块端口 + platform |
 
 ## 界面结构：左栏列表 + 右主区
 
@@ -97,7 +112,7 @@ src/plugins/         —— 阅读工作台内置插件（皆通过 register* �
 
 ## 扩展点
 
-所有扩展点都在 `src/core/types.ts` 声明，通过 `src/core/registry.ts` 注册。
+所有扩展点都在 `src/platform/contracts.ts` 声明，通过 `src/platform/registry.ts` 注册。
 
 ### 1. 阅读器（Reader）
 
@@ -209,11 +224,11 @@ registerImporter({
 | 输入卡 | 圆角 22px、`max-width: 列宽 + 32px`、`0 0 0 0.5px var(--cv-l2)` 细描边 + DSH 柔和阴影、文本域 14px/24px，右下角圆形品牌色发送键 |
 | 正文宽度把手 | 与 DSH 一样**默认就有**：正文列两侧各一条 40px 把手（`left/right: calc(50% ± 列宽/2 + 24px)`，z-index 8、`col-resize`）。悬停/拖拽时出现 **3px 圆角长条**，两端各 52px 渐隐、中心 ±12px 实心，位置骑在指针 Y 上（`--pointer-y` 跟随鼠标上下滑动）；拖拽按 DSH 的 `outwardWidth` 计算（`base + 向外位移 × 2`，pointer capture + rAF 节流），落盘到 `localStorage['shuan.chatWidth']`，输入框旁显示「宽度 Npx · 自适应」可一键回到自适应 |
 
-Markdown 由 `src/shell/Markdown.tsx` 零依赖渲染（标题 / 段落 / 列表 / 引用 / 分割线 / 行内 code / 粗斜体 / 链接 / 围栏代码块 + 复制 / GFM 表格 / 任务列表），样式在 `src/shell/markdown.module.css`，对话骨架在 `src/shell/conversation.module.css`。所有取值都用 `light-dark()` 同时给到浅色与深色，切换纸/墨主题时自动跟随。
+Markdown 由 `src/modules/chat/Markdown.tsx` 零依赖渲染（标题 / 段落 / 列表 / 引用 / 分割线 / 行内 code / 粗斜体 / 链接 / 围栏代码块 + 复制 / GFM 表格 / 任务列表），样式在 `src/modules/chat/markdown.module.css`，对话骨架在 `src/modules/chat/conversation.module.css`。所有取值都用 `light-dark()` 同时给到浅色与深色，切换纸/墨主题时自动跟随。
 
 ### 轨迹 Tab（对齐 DSH Trajectory）
 
-轨迹视图按 DSH 的 Trajectory 页签复刻：**回合感知的事件台账 + 可交互时长总览**（`src/shell/Trajectory.tsx`、`trajectory.module.css`）。
+轨迹视图按 DSH 的 Trajectory 页签复刻：**回合感知的事件台账 + 可交互时长总览**（`src/modules/chat/Trajectory.tsx`、`trajectory.module.css`）。
 
 | 区块 | 规格与交互 |
 | --- | --- |
@@ -308,7 +323,7 @@ window.postMessage(
 )
 ```
 
-> 说明：`AgentExtension` / `AgentHost` 契约保留在 `src/core/types.ts`，`registerAgent()` 也在注册表里；阅读页目前的 Agent 面板实现已删除，需要时按上面的契约另写一个面板即可。
+> 说明：`AgentExtension` / `AgentHost` 契约保留在 `src/platform/contracts.ts`，`registerAgent()` 也在注册表里；阅读页目前的 Agent 面板实现已删除，需要时按上面的契约另写一个面板即可。
 
 ## 图书馆（书籍管理）
 
@@ -318,11 +333,11 @@ window.postMessage(
 - **列表视图**：书库主体内容，行内可选中 / 打开；
 - **右侧属性栏**：仅在选中书籍时出现；单本可编辑标签 / 分类 / 评分，多选则进入批量操作。
 
-书籍支持**导入 EPUB / PDF**（`src/library/importers/`），并支持**标签**、**阅读进度**、**多选批量**（加标签 / 移分类 / 删除）。数据经 **IndexedDB** 持久化（含封面与正文，旧版 localStorage 自动迁移），并提供**备份导出 / 恢复 / 合并**。
+书籍支持**导入 EPUB / PDF**（`src/modules/library/importers/`），并支持**标签**、**阅读进度**、**多选批量**（加标签 / 移分类 / 删除）。数据经 **IndexedDB** 持久化（含封面与正文，旧版 localStorage 自动迁移），并提供**备份导出 / 恢复 / 合并**。
 
 ## 书库查询：筛选 / 排序 / 分组（通用化）
 
-筛选、排序、分组共用一份字段注册表 `src/library/fields.ts` —— 新增字段只需在这里加一条，三处控件与备份校验自动可用，查询实现（`src/library/query.ts`）与具体字段解耦。
+筛选、排序、分组共用一份字段注册表 `src/modules/library/fields.ts` —— 新增字段只需在这里加一条，三处控件与备份校验自动可用，查询实现（`src/modules/library/query.ts`）与具体字段解耦。
 
 **可用字段（17 个）**：书名 · 作者 · 出版社 · 分类 · 格式 · 标签 · 阅读进度 · 评分 · 出版年 · 语言 · ISBN · 文件大小 · 入库时间 · 最近阅读 · 批注数 · 正文字数 · 有正文。
 
