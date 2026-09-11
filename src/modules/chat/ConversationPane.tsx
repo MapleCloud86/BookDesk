@@ -14,8 +14,8 @@ import {
   Wand2,
   Wrench,
 } from 'lucide-react'
-import { useLibrary } from '@/modules/library/store'
-import { FORMAT_LABEL, type Book } from '@/modules/library/types'
+import { useLibrary } from '@/modules/library'
+import { FORMAT_LABEL, type Book } from '@/modules/library'
 import { useSession } from '@/modules/chat/session/store'
 import { applyStewardAction } from '@/modules/agent'
 import { runAgent } from '@/modules/agent'

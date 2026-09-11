@@ -13,6 +13,10 @@
 
 export { ReadingView, bookToDocument } from './ReadingView'
 
+/** 阅读工作台状态（批注面板等需要知道"当前是哪篇文档"） */
+export { WorkbenchProvider, useWorkbench } from './state'
+export type { WorkbenchState, WorkbenchAction, WorkbenchApi } from './state'
+
 /** 注册阅读器（paper / article / book / fallback） */
 import { registerReaders } from './reader'
 import { registerToc } from './toc/TocPanel'

@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { useWorkbench } from '@/modules/reading/state'
-import { useLibrary } from '@/modules/library/store'
+import { useLibrary } from '@/modules/library'
 import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
 import type { Block, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'

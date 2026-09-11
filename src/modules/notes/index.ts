@@ -54,6 +54,31 @@ export interface NotesPort {
   remove(id: string): void
 }
 
+/* ---------------- 批注端口实现（迁移期：委托给 library，耦合仅存在于本文件） ---------------- */
+
+import { useLibrary } from '@/modules/library'
+
+/**
+ * 批注端口的临时实现：数据仍在 library 的 store 里。
+ * 笔记模块落地时，把这里换成自有 store，其他模块无需改动。
+ */
+export function useNotes(): NotesPort {
+  const lib = useLibrary()
+  return {
+    byDocument: (documentId) => lib.annotationsFor(documentId),
+    search: (q) => {
+      const needle = q.trim().toLowerCase()
+      if (!needle) return []
+      return lib.state.annotations.filter(
+        (a) => a.quote.toLowerCase().includes(needle) || a.note.toLowerCase().includes(needle),
+      )
+    },
+    add: (annotation) => lib.dispatch({ type: 'add-annotation', annotation }),
+    updateNote: (id, note) => lib.dispatch({ type: 'update-annotation-note', id, note }),
+    remove: (id) => lib.dispatch({ type: 'remove-annotation', id }),
+  }
+}
+
 /* ---------------- 批注面板（实现暂存于本模块，实体与状态仍在 library 代管） ---------------- */
 
 export { NotesPanel, registerNotes as registerNotesPanel } from './panel'

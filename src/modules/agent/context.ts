@@ -1,7 +1,7 @@
 import type { AgentDataPort } from './ports'
 import { FIELDS, type FieldContext } from '@/modules/library'
 import { describeRule, describeSort } from '@/modules/library'
-import type { SessionEvent } from '@/modules/chat'
+import type { AgentEvent } from './ports'
 import type { BookMeta, NoteMeta, StewardContext } from './types'
 
 /* ============================================================
@@ -13,14 +13,14 @@ import type { BookMeta, NoteMeta, StewardContext } from './types'
 export interface ContextExtra {
   section: string
   view: string
-  events: SessionEvent[]
+  events: AgentEvent[]
   transcript: { role: 'user' | 'assistant' | 'tool' | 'system'; text: string }[]
   maxBooks?: number
 }
 
 const EVENT_TEXT_LIMIT = 160
 
-function eventLine(e: SessionEvent): string {
+function eventLine(e: AgentEvent): string {
   const clip = (s: unknown, n = EVENT_TEXT_LIMIT) => String(s ?? '').replace(/\s+/g, ' ').slice(0, n)
   switch (e.type) {
     case 'user.message':

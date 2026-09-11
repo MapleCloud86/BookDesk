@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { useWorkbench } from '@/modules/reading/state'
-import { useLibrary } from '@/modules/library'
+import { usePanelHost } from '@/platform/panel-host'
+import { useNotes } from './index'
 import { registerPanel } from '@/platform/registry'
 import type { Annotation } from '@/modules/notes'
 import { IconTrash } from '@/platform/ui/icons'
@@ -55,14 +55,14 @@ function NoteItem({
 }
 
 export function NotesPanel() {
-  const { state, dispatch, activeDocument } = useWorkbench()
-  const lib = useLibrary()
+  const host = usePanelHost()
+  const notes = useNotes()
 
-  if (!activeDocument) {
+  if (!host.document) {
     return <div className={s.empty}>打开一篇文档后，这里会显示批注。</div>
   }
 
-  const anns = lib.annotationsFor(activeDocument.id)
+  const anns = notes.byDocument(host.document.id)
 
   return (
     <div className={s.root}>
@@ -81,10 +81,10 @@ export function NotesPanel() {
             <NoteItem
               key={a.id}
               ann={a}
-              active={a.id === state.activeAnnotationId}
-              onSelect={() => dispatch({ type: 'jump-to-annotation', id: a.id })}
-              onChange={(note) => lib.dispatch({ type: 'update-annotation-note', id: a.id, note })}
-              onDelete={() => lib.dispatch({ type: 'remove-annotation', id: a.id })}
+              active={a.id === host.activeAnnotationId}
+              onSelect={() => host.jumpToAnnotation(a.id)}
+              onChange={(note) => notes.updateNote(a.id, note)}
+              onDelete={() => notes.remove(a.id)}
             />
           ))
         )}

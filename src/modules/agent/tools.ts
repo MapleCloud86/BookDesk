@@ -13,7 +13,7 @@ import {
 } from '@/modules/library'
 import type { Book } from '@/modules/library'
 import type { FieldContext } from '@/modules/library'
-import type { SessionEvent } from '@/modules/chat'
+import type { AgentEvent } from './ports'
 import type { StewardContext, ToolCall, ToolResult, ToolSpec } from './types'
 
 /* ============================================================
@@ -25,7 +25,7 @@ export interface ToolEnv {
   /** 只读数据面（LibraryState 结构上满足它） */
   state: AgentDataPort
   fieldCtx: FieldContext
-  events: SessionEvent[]
+  events: AgentEvent[]
   ui: StewardContext['ui']
 }
 
@@ -325,7 +325,7 @@ export function runTool(call: ToolCall, env: ToolEnv): ToolResult {
         const limit = num(call.args.limit, 12)
         const list = events.slice(-limit)
         if (list.length === 0) return ok('本会话还没有事件')
-        const line = (e: SessionEvent): string => {
+        const line = (e: AgentEvent): string => {
           switch (e.type) {
             case 'user.message':
               return `用户：${String(e.payload.text ?? '').slice(0, 200)}`

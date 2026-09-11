@@ -1,5 +1,5 @@
-import { useLibrary } from '@/modules/library/store'
-import { FORMAT_LABEL, type Book } from '@/modules/library/types'
+import { useLibrary } from '@/modules/library'
+import { FORMAT_LABEL, type Book } from '@/modules/library'
 import { cn } from '@/platform/utils'
 
 /* ============================================================

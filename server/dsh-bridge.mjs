@@ -57,6 +57,7 @@ const KIND = [
   'tag-books',
   'untag-books',
   'set-category',
+  'set-categories',
   'create-category',
   'set-rating',
   'set-progress',

@@ -1,15 +1,16 @@
 import { useEffect } from 'react'
 import { WorkbenchProvider, useWorkbench } from '@/modules/reading/state'
 import { useLibrary } from '@/modules/library'
-import { estimateReadingTime } from '@/modules/library/books'
+import { estimateReadingTime } from '@/modules/library'
 import type { Book } from '@/modules/library'
 import type { Block, OutlineItem, WorkbenchDocument } from '@/platform/contracts'
 import { navigate, readerBackTarget } from '@/platform/router'
 import { TopBar } from '@/modules/reading/TopBar'
 import { StatusBar } from '@/modules/reading/StatusBar'
-import { CommandPalette } from '@/app/CommandPalette'
 import { LeftDock, RightDock } from '@/modules/reading/Dock'
 import { ReaderHost } from '@/modules/reading/ReaderHost'
+import { PanelHostProvider } from '@/platform/panel-host'
+import { CommandPalette } from './CommandPalette'
 import { IconArrowLeft } from '@/platform/ui/icons'
 import appS from '@/app/App.module.css'
 import s from './ReadingView.module.css'
@@ -107,7 +108,16 @@ function ReadingShell({ bookId }: { bookId: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [dispatch])
 
+  // 面板宿主契约：面板插件通过它拿到当前文档与跳转入口，不 import 本模块的 store
+  const panelHost = {
+    document: state.documents.find((d) => d.id === state.activeDocumentId) ?? null,
+    activeAnnotationId: state.activeAnnotationId,
+    setActiveAnnotation: (id: string | null) => dispatch({ type: 'set-active-annotation', id }),
+    jumpToAnnotation: (id: string) => dispatch({ type: 'jump-to-annotation', id }),
+  }
+
   return (
+    <PanelHostProvider value={panelHost}>
     <div className={appS.app}>
       <TopBar />
       <div className={appS.body}>
@@ -118,8 +128,10 @@ function ReadingShell({ bookId }: { bookId: string }) {
         {state.rightOpen && <RightDock />}
       </div>
       <StatusBar />
-      <CommandPalette />
+      {/* 命令面板目前只挂在阅读页（主界面尚无 ⌘K 入口）；将来壳层要用再上移到 platform/ui */}
+      {state.commandOpen && <CommandPalette />}
     </div>
+    </PanelHostProvider>
   )
 }
 

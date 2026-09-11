@@ -22,6 +22,7 @@ export type { LibraryState, LibraryAction } from './reducer'
 
 /* ---------------- 实体与类型 ---------------- */
 
+export { FORMAT_LABEL } from './types'
 export type {
   Book,
   BookFormat,
@@ -51,6 +52,8 @@ export { FIELDS, FIELD_LIST, FIELD_KEYS, GROUPABLE_FIELDS, fieldLabel, opsFor, o
 /* ---------------- 界面（app 装配 / chat 的书籍属性栏） ---------------- */
 
 export { HomePage } from './HomePage'
+/** 阅读时长估算（阅读页头部用） */
+export { estimateReadingTime } from './books'
 export { Inspector } from './Inspector'
 
 /* ---------------- 持久化（模块自有键位） ---------------- */
