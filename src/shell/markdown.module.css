@@ -1,0 +1,233 @@
+/* ============================================================
+   Markdown 排版 —— 规格取自 DSH 对话正文（ui-primitives MarkdownText）
+   基准字号 14px / 行高 24px；标题 21/19/18、h4 及以下 14
+   段落与块间距 16px；列表 18px 缩进；行内 code 6px 圆角
+   围栏代码块 12px 圆角 + 顶部 banner；表格 13px
+   ============================================================ */
+
+.md {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--cv-font-family);
+  font-size: var(--cv-font, 14px);
+  line-height: 24px;
+  color: var(--cv-label-1);
+}
+
+.md strong {
+  font-weight: 600;
+}
+
+/* ---------------- 标题 ---------------- */
+.heading {
+  margin: 32px 0 16px;
+  font-weight: 700;
+  color: var(--cv-label-1);
+}
+.heading[data-level='1'] {
+  font-size: 21px;
+  line-height: 30px;
+}
+.heading[data-level='2'] {
+  font-size: 19px;
+  line-height: 28px;
+}
+.heading[data-level='3'] {
+  font-size: 18px;
+  line-height: 26px;
+}
+.heading[data-level='4'],
+.heading[data-level='5'],
+.heading[data-level='6'] {
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+
+/* ---------------- 段落 / 引用 / 分割线 ---------------- */
+.para {
+  margin: 16px 0;
+  font-size: var(--cv-font, 14px);
+  line-height: 24px;
+}
+
+.quote {
+  margin: 16px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--cv-label-caption);
+  font-size: var(--cv-font, 14px);
+  line-height: 24px;
+}
+.quote > :first-child {
+  margin-top: 0;
+}
+
+.hr {
+  display: block;
+  height: 0.5px;
+  margin: 32px 0;
+  border: none;
+  background: var(--cv-l2);
+}
+
+/* ---------------- 列表 ---------------- */
+.list {
+  margin: 16px 0;
+  padding-left: 18px;
+}
+.list .list {
+  margin-top: 4px;
+}
+.listItem {
+  min-width: 0;
+  font-size: var(--cv-font, 14px);
+  line-height: 24px;
+}
+.listItem:not(:first-child) {
+  margin-top: 6px;
+}
+.listItem::marker {
+  color: var(--cv-label-2);
+  line-height: 24px;
+}
+.listItem > p {
+  margin: 8px 0;
+}
+.listItem input[type='checkbox'] {
+  margin: 0 8px 0 0;
+  accent-color: var(--cv-label-2);
+}
+
+/* ---------------- 行内 code / 链接 ---------------- */
+.inlineCode {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 6px;
+  background-color: var(--cv-inline-code);
+  font-family: var(--cv-font-code);
+  font-size: 0.875em;
+  line-height: 19px;
+}
+
+.link {
+  color: var(--cv-brand);
+  text-decoration: none;
+  position: relative;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  margin-left: -3px;
+  margin-right: -3px;
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}
+.link:hover,
+.link:focus {
+  outline: none;
+  text-decoration: underline var(--cv-brand);
+}
+.link:focus-visible {
+  box-shadow: 0 0 0 2px var(--cv-brand);
+}
+
+.image {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+/* ---------------- 代码块 ---------------- */
+.codeBlock {
+  position: relative;
+  margin: 16px 0;
+  border-radius: 12px;
+  background: var(--cv-code-block);
+  color: var(--cv-label-1);
+  overflow: hidden;
+}
+
+.codeBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 14px;
+  height: 28px;
+  border-bottom: 0.5px solid var(--cv-l1);
+  background: var(--cv-code-banner);
+}
+
+.codeLang {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--cv-font-code);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--cv-label-3);
+}
+
+.codeCopy {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--cv-label-3);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.codeCopy:hover {
+  background: var(--cv-hover);
+  color: var(--cv-label-1);
+}
+
+.codePre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  font-family: var(--cv-font-code);
+  font-size: 11px;
+  line-height: 19px;
+  white-space: pre;
+}
+
+/* ---------------- 表格 ---------------- */
+.tableScroll {
+  max-width: 100%;
+  margin: 16px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.tableScroll:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--cv-brand);
+}
+
+.table {
+  border-collapse: collapse;
+  width: max-content;
+  max-width: max-content;
+}
+
+.table th {
+  padding: 10px 16px;
+  text-align: start;
+  border-bottom: 0.5px solid var(--cv-l3);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 22px;
+  max-width: min(30vw, 320px);
+  min-width: 100px;
+}
+
+.table td {
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--cv-l2);
+  font-size: 13px;
+  line-height: 22px;
+  max-width: min(30vw, 320px);
+}

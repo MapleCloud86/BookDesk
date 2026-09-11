@@ -1,0 +1,244 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import {
+  BookOpen,
+  Menu,
+  NotebookPen,
+  Package,
+  Settings,
+  SquarePen,
+  Trash2,
+  Wand2,
+} from 'lucide-react'
+import { useSession } from '@/session/store'
+import { useLibrary } from '@/library/store'
+import { Inspector } from '@/library/Inspector'
+import { navigate } from '@/lib/router'
+import { checkDshHealth } from '@/library/steward/drivers'
+import { ConversationPane } from './ConversationPane'
+import { cn } from '@/lib/utils'
+import s from './shell.module.css'
+
+/* ============================================================
+   壳层：左侧列表（对话 / 图书馆 / 笔记 / 插件 / Skill）
+   右侧是一页主界面，展示左栏当前选中项的主体内容。
+   ============================================================ */
+
+export type ShellSection =
+  | 'chat'
+  | 'library'
+  | 'notes'
+  | 'plugins'
+  | 'skills'
+  | 'settings'
+
+const ACTIVE_LABEL: Record<ShellSection, string> = {
+  chat: '对话',
+  library: '图书馆',
+  notes: '笔记',
+  plugins: '插件',
+  skills: 'Skills',
+  settings: '设置',
+}
+
+function Logo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden>
+      <rect width="64" height="64" rx="14" fill="currentColor" opacity="0.12" />
+      <path d="M20 14v30a6 6 0 0 0 6 6h18" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      <path d="M38 14v30a6 6 0 0 1-6 6h-12" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="47" cy="47" r="5" fill="var(--accent)" />
+    </svg>
+  )
+}
+
+/** 主功能区：图标 + 文字，扁平一层 */
+const MAIN_ITEMS: { section: ShellSection; label: string; icon: ReactNode; hash: string }[] = [
+  { section: 'library', label: '图书馆', icon: <BookOpen className="size-4" />, hash: '#/library' },
+  { section: 'notes', label: '笔记', icon: <NotebookPen className="size-4" />, hash: '#/notes' },
+  { section: 'plugins', label: '插件', icon: <Package className="size-4" />, hash: '#/plugins' },
+  { section: 'skills', label: 'Skills', icon: <Wand2 className="size-4" />, hash: '#/skills' },
+]
+
+function Rail({
+  active,
+  onNavigate,
+  dshOk,
+}: {
+  active: ShellSection
+  onNavigate: () => void
+  dshOk: boolean
+}) {
+  const session = useSession()
+
+  const go = (hash: string) => {
+    onNavigate()
+    navigate(hash)
+  }
+
+  return (
+    <aside className={s.rail}>
+      <div className={s.railBrand}>
+        <span className={s.railLogo}>
+          <Logo />
+        </span>
+        <span className={s.railName}>书案</span>
+        <span className={s.railTag}>阅读工作台</span>
+      </div>
+
+      <div className={s.railScroll}>
+        {/* 主功能区 */}
+        <div className={s.railMain}>
+          <button
+            className={cn(s.railItem, s.railAction)}
+            onClick={() => {
+              // 不预先创建空会话：进入草稿态，等真正产生内容时再落库
+              session.startDraft()
+              go('#/')
+            }}
+          >
+            <SquarePen className="size-4" />
+            <span className={s.railItemLabel}>新建对话</span>
+          </button>
+
+          {MAIN_ITEMS.map((it) => (
+            <button
+              key={it.section}
+              className={cn(s.railItem, active === it.section && s.railItemActive)}
+              onClick={() => go(it.hash)}
+            >
+              {it.icon}
+              <span className={s.railItemLabel}>{it.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* 历史对话 */}
+        <div className={s.railHistory}>
+          <div className={s.railHistoryTitle}>
+            历史对话
+            <span>{session.sessions.length}</span>
+          </div>
+          {session.sessions.length === 0 && <div className={s.railEmpty}>还没有对话</div>}
+          {session.sessions.map((sess) => (
+            <button
+              key={sess.id}
+              className={cn(
+                s.railItem,
+                s.railItemTight,
+                active === 'chat' && sess.id === session.activeId && s.railItemActive,
+              )}
+              onClick={() => {
+                session.selectSession(sess.id)
+                go('#/')
+              }}
+              title={sess.title}
+            >
+              <span className={s.railItemLabel}>{sess.title}</span>
+              <span
+                className={s.railX}
+                role="button"
+                tabIndex={0}
+                aria-label={`删除会话 ${sess.title}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  session.deleteSession(sess.id)
+                  toast('会话已删除')
+                }}
+              >
+                <Trash2 className="size-3" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={s.railFoot}>
+        <span className={cn(s.statusDot, dshOk ? s.statusOn : s.statusOff)} />
+        <span className={s.railFootText}>{dshOk ? 'DeepSeek Harness' : '示例驱动 · 未连接'}</span>
+        <button
+          className={cn(s.footBtn, active === 'settings' && s.footBtnActive)}
+          aria-label="设置"
+          title="设置"
+          onClick={() => go('#/settings')}
+        >
+          <Settings className="size-4" />
+          设置
+        </button>
+      </div>
+    </aside>
+  )
+}
+
+/** 对话右侧：书籍属性栏（复用图书馆的属性页 Inspector） */
+function InspectPane({ id, onClose }: { id: string; onClose: () => void }) {
+  return (
+    <aside className={s.inspectPane}>
+      <Inspector bookIds={[id]} onClose={onClose} />
+    </aside>
+  )
+}
+
+export function AgentShell({
+  active,
+  children,
+  pendingPrompt,
+  onPendingConsumed,
+}: {
+  active: ShellSection
+  children: ReactNode
+  /** 待注入对话输入框的技能指令（由外层持有，跨页不丢） */
+  pendingPrompt: string | null
+  onPendingConsumed: () => void
+}) {
+  const [dshOk, setDshOk] = useState(false)
+  const [railOpen, setRailOpen] = useState(false)
+  const lib = useLibrary()
+  const inspectId = lib.state.inspectBookId
+
+  useEffect(() => {
+    void checkDshHealth().then((h) => setDshOk(h.ok))
+    const t = window.setInterval(() => void checkDshHealth().then((h) => setDshOk(h.ok)), 20000)
+    return () => window.clearInterval(t)
+  }, [])
+
+  return (
+    <div className={cn(s.shell, railOpen && s.shellRailOpen)}>
+      {/* 窄屏：左栏收成抽屉，用一个顶部条唤出 */}
+      <header className={s.narrowBar}>
+        <button className={s.narrowBtn} onClick={() => setRailOpen(true)} aria-label="打开侧栏">
+          <Menu className="size-4" />
+          书案
+        </button>
+        <span className={s.narrowTitle}>{ACTIVE_LABEL[active]}</span>
+        <span className={cn(s.statusDot, dshOk ? s.statusOn : s.statusOff)} />
+      </header>
+
+      <div className={s.railWrap}>
+        <Rail active={active} onNavigate={() => setRailOpen(false)} dshOk={dshOk} />
+      </div>
+
+      <main className={s.main}>
+        {active === 'chat' ? (
+          <div className={cn(s.pageArea, 'anim-page')}>
+            <ConversationPane pendingPrompt={pendingPrompt} onPendingConsumed={onPendingConsumed} />
+          </div>
+        ) : (
+          <div key={active} className={cn(s.pageArea, 'anim-page')}>
+            {children}
+          </div>
+        )}
+      </main>
+
+      {/* 书籍属性栏固定在壳层最右侧 */}
+      {inspectId && (
+        <InspectPane
+          id={inspectId}
+          onClose={() => lib.dispatch({ type: 'inspect-book', id: null })}
+        />
+      )}
+
+      {railOpen && <div className={s.scrim} onClick={() => setRailOpen(false)} aria-hidden />}
+    </div>
+  )
+}

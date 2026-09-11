@@ -1,0 +1,857 @@
+/* ============================================================
+   对话内容区 —— 规格取自 DSH 对话界面
+   滚动区 padding 16 / 正文列 clamp(680, 列宽 64%, 920)
+   流元素间距 8 · 用户气泡 14/22 圆角 22 padding 10 16
+   工具行：标题 400 + 2px 分隔点 + 13/24 摘要省略
+   推理行：折叠 24 高，展开 padding-left 22 · 13/20
+   输入卡：圆角 22 + 品牌色发送键
+   颜色用 DSH 同源取值（light-dark），与书案纸墨主题并行
+   ============================================================ */
+
+.area {
+  position: relative; /* 宽度把手与滚动区以此为定位基准 */
+
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------- 滚动区 ---------------- */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* 底部留白：正文与输入卡之间要有气口（DSH 的 scroll 也有底部预留） */
+  padding: 16px 32px 28px;
+  scrollbar-gutter: stable;
+}
+
+.column {
+  width: 100%;
+  max-width: var(--cv-content-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------------- 用户消息 ---------------- */
+.userRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.userStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(calc(var(--cv-content-width) * 0.702), 82%);
+}
+
+.bubble {
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--cv-bubble);
+  color: var(--cv-label-1);
+  font-size: var(--cv-font);
+  line-height: 22px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---------------- 助手消息 ---------------- */
+.assistant {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 助手标签行：类别芯片 + 时间（对齐 DSH actions 行的位置感） */
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 4px 0 0 -6px;
+}
+/* 复制按钮：常态显示，其余信息淡；悬停整条加深（DSH 的 actions 行观感） */
+.actionMeta {
+  color: var(--cv-label-3);
+  font-size: 13px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.assistant:hover .actionMeta,
+.assistant:focus-within .actionMeta {
+  color: var(--cv-label-2);
+}
+
+/* 用量芯片（DSH 的 token 用量 trigger） */
+.usageWrap {
+  position: relative;
+  display: inline-flex;
+}
+.usageTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  color: var(--cv-label-3);
+  font-size: 13px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.usageTrigger:hover,
+.usageTrigger[aria-expanded='true'] {
+  background: var(--cv-hover);
+  color: var(--cv-label-2);
+}
+.usageScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.usagePanel {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 41;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 240px;
+  max-width: min(440px, 88vw);
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--cv-layer-1);
+  box-shadow: var(--cv-shadow-2), 0 0 0 0.5px var(--cv-l2);
+  color: var(--cv-label-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.usageTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+  color: var(--cv-label-1);
+  font-weight: 500;
+}
+.usageTitleValue {
+  font-variant-numeric: tabular-nums;
+}
+.usageRule {
+  height: 0.5px;
+  margin-bottom: 10px;
+  background: var(--cv-l2);
+}
+.usageDetails {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.usageDetails dt {
+  color: var(--cv-label-3);
+}
+.usageDetails dd {
+  margin: 0;
+  color: var(--cv-label-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 28px;
+  color: var(--cv-label-3);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.action:hover {
+  background: var(--cv-hover);
+  color: var(--cv-label-2);
+}
+.actionLabel {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 28px;
+}
+
+/* 停止/中断标记 */
+.stopped {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--cv-hover);
+  color: var(--cv-label-3);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* ---------------- 工具行（对齐 DSH ToolCallRow） ---------------- */
+.tool {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolRow {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--cv-label-1);
+}
+.toolRow:hover {
+  background: var(--cv-hover);
+}
+
+.tool[data-state='running'] .toolRow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -300px;
+  width: 300px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--cv-base) 60%, transparent) 55%,
+    transparent 100%
+  );
+  animation: tool-sweep 2.6s ease-out infinite;
+}
+@keyframes tool-sweep {
+  0% {
+    left: -300px;
+  }
+  90%,
+  100% {
+    left: 100%;
+  }
+}
+
+.toolLeading {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 24px;
+  color: var(--cv-label-2);
+}
+.toolChevron {
+  transition: transform 0.16s var(--ease-out);
+}
+.tool[data-open='true'] .toolChevron {
+  transform: rotate(90deg);
+}
+
+.toolTitle {
+  flex: none;
+  margin-left: 2px;
+  font-family: var(--cv-font-code);
+  font-size: 12px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--cv-label-2);
+}
+/* 内置工具：主色 + 中等字重（DSH 对自家工具的处理） */
+.toolTitle[data-builtin='true'] {
+  color: var(--cv-brand);
+  font-weight: 500;
+}
+
+.toolSep {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 1px;
+  background: var(--cv-label-caption);
+}
+
+.toolSummary {
+  flex: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--cv-label-3);
+}
+.toolSummary[data-error='true'] {
+  color: var(--cv-error);
+}
+
+.toolBody {
+  max-height: 360px;
+  margin: 4px 0 4px 4px;
+  padding: 16px 20px;
+  border: 0.5px solid var(--cv-l1);
+  border-radius: 12px;
+  background: var(--cv-base);
+  overflow: auto;
+}
+.toolBodyPre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 19px;
+  color: var(--cv-label-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* ---------------- 推理行 ---------------- */
+
+/* 运行中的扫光 + 进度文字（DSH turnStatus shimmer） */
+.shimmer {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  font-size: var(--cv-font);
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+  background: linear-gradient(
+    90deg,
+    var(--cv-brand) 0%,
+    var(--cv-brand) 40%,
+    color-mix(in srgb, var(--cv-brand) 35%, transparent) 50%,
+    var(--cv-brand) 60%,
+    var(--cv-brand) 100%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: turn-shimmer 1.8s linear infinite;
+}
+@keyframes turn-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -150% 0;
+  }
+}
+
+/* ---------------- 卡片（建议 / 自动应用 / 危险） ---------------- */
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cv-l2);
+  border-radius: 20px;
+  background: var(--cv-layer-1);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+}
+.cardWarn {
+  border-color: var(--cv-warn-2);
+}
+.cardDanger {
+  border-color: var(--cv-error);
+}
+.cardAuto {
+  border-color: color-mix(in oklch, var(--structural) 45%, transparent);
+}
+
+.cardStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--cv-warn-soft);
+  color: var(--cv-warn);
+  font-size: 13px;
+  line-height: 18px;
+}
+.cardStripAuto {
+  background: var(--structural-soft);
+  color: var(--structural-strong);
+}
+.cardStripDanger {
+  background: var(--cv-error-soft);
+  color: var(--cv-error);
+}
+.cardDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cardStripTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+}
+.cardDesc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--cv-label-2);
+}
+.cardList {
+  margin: 0;
+  padding-left: 1.1em;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--cv-label-2);
+}
+.cardList b {
+  color: var(--cv-label-1);
+  font-weight: 500;
+}
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0.5px solid var(--cv-l3);
+  border-radius: 999px;
+  background: var(--cv-base);
+  color: var(--cv-label-1);
+  font-size: 13px;
+  line-height: 1;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.btn:hover {
+  background: var(--cv-hover);
+}
+.btnPrimary {
+  border-color: transparent;
+  background: var(--cv-brand);
+  color: #fff;
+}
+.btnPrimary:hover {
+  background: color-mix(in srgb, var(--cv-brand) 88%, #000);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.resolved {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--cv-label-3);
+}
+
+/* ---------------- 错误行 ---------------- */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--cv-error-soft);
+  color: var(--cv-error);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* ---------------- 空态 ---------------- */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 6vh auto 0;
+  text-align: center;
+  color: var(--cv-label-2);
+  font-size: var(--cv-font);
+  line-height: 24px;
+}
+.welcomeMark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--cv-hover);
+  color: var(--cv-brand);
+}
+.welcomeHint {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--cv-label-3);
+}
+
+/* ---------------- 输入卡（对齐 DSH Composer） ---------------- */
+.composerWrap {
+  flex: none;
+  padding: 8px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.composer {
+  position: relative; /* @ 唤起弹层以此为定位基准（DSH 同） */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--cv-content-width) + 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 8px;
+  border-radius: 22px;
+  background: var(--cv-input);
+  box-shadow: 0 0 0 0.5px var(--cv-l2), var(--cv-shadow-2);
+}
+.composerField {
+  position: relative;
+}
+
+/* 镜像层：与 textarea 完全同字体同排版，用来画书籍实体芯片 */
+.composerMirror {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 4px 6px;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  font-family: var(--cv-font-family);
+  font-size: var(--cv-font);
+  line-height: 24px;
+  color: var(--cv-label-1);
+}
+/* 镜像层里的芯片：不换行、跟着文字基线走。
+   注意 dsh-bookref* 是 dsh-surface.css 里的全局类，这里必须用 :global() 包起来，
+   否则选择器会被 CSS Modules 加哈希，永远匹配不到 JSX 里的裸类名。 */
+.composerMirror :global(.dsh-bookref) {
+  margin: 0;
+  height: 22px;
+  min-height: 0;
+  pointer-events: auto;
+  cursor: default;
+  white-space: nowrap;
+}
+/* 输入框实体：无底色、无 @，加粗 + 结构的书名；盒宽钉在原文 token 宽度上 */
+.composerMirror :global(.dsh-bookref.dsh-bookref-token) {
+  white-space: nowrap;
+  overflow: visible;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+.composerMirror :global(.dsh-bookref .dsh-bookref-icon) {
+  width: 15px;
+  height: 15px;
+  font-size: 9px;
+}
+.composerMirror :global(.dsh-bookref .dsh-bookref-label) {
+  /* 书名完整显示：不裁剪、不省略 */
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.textarea {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  resize: none;
+  font-family: var(--cv-font-family);
+  font-size: var(--cv-font);
+  line-height: 24px;
+  /* 文字交给镜像层显示（芯片无法在 textarea 内排版），但光标与选区保持原生 */
+  color: transparent;
+  caret-color: var(--cv-label-1);
+  outline: none;
+}
+.textarea::selection {
+  background: color-mix(in srgb, var(--structural) 28%, transparent);
+}
+.textarea::placeholder {
+  color: var(--cv-label-caption);
+}
+.composerBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composerHint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--cv-label-caption);
+}
+.send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--cv-brand);
+  color: #fff;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.send:hover {
+  background: color-mix(in srgb, var(--cv-brand) 88%, #000);
+}
+.send:disabled {
+  background: var(--cv-hover);
+  color: var(--cv-label-caption);
+  cursor: default;
+}
+
+@media (max-width: 900px) {
+  .scroll {
+    padding: 16px 16px 0;
+  }
+}
+
+/* ---------------- 正文宽度把手（DSH 的 widthHandle） ---------------- */
+.widthHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 8;
+  width: min(40px, calc((100% - var(--cv-content-width, 680px)) / 2 - 48px));
+  cursor: col-resize;
+  touch-action: none;
+}
+.widthHandle[data-side='left'] {
+  right: calc(50% + var(--cv-content-width, 680px) / 2 + 24px);
+}
+.widthHandle[data-side='right'] {
+  left: calc(50% + var(--cv-content-width, 680px) / 2 + 24px);
+}
+
+/* 指示长条：两端各 52px 渐隐，中心 ±12px 实心，位置骑在指针 Y 上 */
+.widthHandle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 3px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(var(--pointer-y, 50%) - 52px),
+    var(--handle-bar) calc(var(--pointer-y, 50%) - 12px),
+    var(--handle-bar) calc(var(--pointer-y, 50%) + 12px),
+    transparent calc(var(--pointer-y, 50%) + 52px)
+  );
+  transition: opacity 0.12s var(--ease-out);
+}
+.widthHandle[data-side='left']::after {
+  right: 16px;
+}
+.widthHandle[data-side='right']::after {
+  left: 16px;
+}
+.widthHandle:hover::after,
+.widthHandle[data-dragging]::after {
+  opacity: 1;
+}
+
+.widthReset {
+  margin-left: var(--sp-2);
+  padding: 1px 7px;
+  border: 1px solid var(--cv-l2);
+  border-radius: var(--r-full);
+  font-size: 11px;
+  color: var(--cv-label-3);
+}
+.widthReset:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+@media (max-width: 900px) {
+  .widthHandle {
+    display: none;
+  }
+}
+
+/* ---------------- 输入框的 @ 书籍唤起（对齐 DSH 的触发菜单） ---------------- */
+.mentionMenu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--cv-layer-1);
+  box-shadow: var(--cv-shadow-3);
+  overflow: hidden;
+}
+
+.mentionViewport {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mentionSection {
+  flex: none;
+  min-height: 26px;
+  padding: 6px 10px 2px;
+  color: var(--cv-label-3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.mentionSection:not(:first-child) {
+  margin-top: 4px;
+}
+
+.mentionItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--cv-label-1);
+  font-size: 14px;
+  line-height: 22px;
+}
+.mentionItem[data-active='true'] {
+  background: var(--cv-hover);
+}
+
+/* 书籍项：封面色块 + 书名 + 作者/分类 + 右侧格式 */
+.mentionIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: #fff;
+  font-family: var(--cv-font-family);
+  font-size: 11px;
+  font-weight: 700;
+}
+.mentionIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mentionName {
+  flex: none;
+  /* 书名完整显示（候选行允许换行） */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mentionDesc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cv-label-3);
+}
+.mentionTrailing {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--cv-label-caption);
+  font-family: var(--cv-font-code);
+  font-size: 11px;
+  line-height: 18px;
+}
+.mentionHint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 2px;
+  border-top: 0.5px solid var(--cv-l2);
+  margin-top: 4px;
+  color: var(--cv-label-caption);
+  font-size: 11px;
+  line-height: 18px;
+}
+.mentionHint kbd {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--cv-hover);
+  font-family: var(--cv-font-code);
+  font-size: 11px;
+}
+.mentionEmpty {
+  padding: 12px 10px;
+  color: var(--cv-label-3);
+  font-size: 13px;
+}

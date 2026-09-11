@@ -1,0 +1,13 @@
+.host {
+  height: 100%;
+  overflow: hidden;
+}
+
+.fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-6);
+  color: var(--text-3);
+  text-align: center;
+}

@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/*
+  书案 · shadcn/ui 主题桥
+  把 shadcn 的语义令牌映射到书案的纸/墨/朱批体系（见 tokens.css）。
+  组件用 bg-background / text-foreground / bg-primary 等工具类即可随主题联动。
+  tokens.css / base.css 放入 @layer base：Tailwind 工具类（utilities 层）才能覆盖
+  全局元素重置（如 button { background: none }），否则 shadcn 组件样式会被压掉。
+  令牌加了 --sh- 前缀，避免与现有 CSS 令牌（--accent 等）命名冲突。
+*/
+
+@custom-variant dark (&:where([data-theme='ink'], [data-theme='ink'] *));
+
+@layer base {
+  @import './tokens.css';
+  @import './base.css';
+
+  :root {
+    --sh-background: var(--bg);
+    --sh-foreground: var(--text);
+    --sh-card: var(--surface);
+    --sh-card-foreground: var(--text);
+    --sh-popover: var(--surface);
+    --sh-popover-foreground: var(--text);
+    --sh-primary: var(--accent);
+    --sh-primary-foreground: var(--accent-on);
+    --sh-secondary: var(--surface-3);
+    --sh-secondary-foreground: var(--text-2);
+    --sh-muted: var(--surface-2);
+    --sh-muted-foreground: var(--text-3);
+    --sh-accent: var(--accent-soft);
+    --sh-accent-foreground: var(--accent-strong);
+    --sh-destructive: light-dark(oklch(0.52 0.19 27), oklch(0.62 0.18 27));
+    --sh-destructive-foreground: oklch(0.99 0.004 30);
+    --sh-border: var(--line);
+    --sh-input: var(--line-strong);
+    --sh-ring: var(--accent);
+    --sh-radius: 0.625rem;
+  }
+}
+
+@theme inline {
+  --color-background: var(--sh-background);
+  --color-foreground: var(--sh-foreground);
+  --color-card: var(--sh-card);
+  --color-card-foreground: var(--sh-card-foreground);
+  --color-popover: var(--sh-popover);
+  --color-popover-foreground: var(--sh-popover-foreground);
+  --color-primary: var(--sh-primary);
+  --color-primary-foreground: var(--sh-primary-foreground);
+  --color-secondary: var(--sh-secondary);
+  --color-secondary-foreground: var(--sh-secondary-foreground);
+  --color-muted: var(--sh-muted);
+  --color-muted-foreground: var(--sh-muted-foreground);
+  --color-accent: var(--sh-accent);
+  --color-accent-foreground: var(--sh-accent-foreground);
+  --color-destructive: var(--sh-destructive);
+  --color-destructive-foreground: var(--sh-destructive-foreground);
+  --color-border: var(--sh-border);
+  --color-input: var(--sh-input);
+  --color-ring: var(--sh-ring);
+
+  --radius-sm: calc(var(--sh-radius) - 4px);
+  --radius-md: calc(var(--sh-radius) - 2px);
+  --radius-lg: var(--sh-radius);
+  --radius-xl: calc(var(--sh-radius) + 4px);
+
+  --font-sans: var(--font-ui);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+}

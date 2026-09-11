@@ -1,0 +1,87 @@
+.left {
+  flex: none;
+  width: var(--left-w);
+  height: 100%;
+  min-width: 0;
+}
+
+.right {
+  flex: none;
+  width: var(--right-w);
+  height: 100%;
+  display: flex;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  animation: right-in var(--dur) var(--ease-out);
+}
+
+@keyframes right-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.rail {
+  flex: none;
+  width: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--sp-2) 0;
+  border-right: 1px solid var(--line);
+}
+
+.railBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 2px;
+  border-radius: var(--r-md);
+  color: var(--text-3);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.railBtn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.railBtnActive {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.railBtnActive:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.railSpacer {
+  flex: 1;
+}
+
+.railClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-md);
+  color: var(--text-faint);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.railClose:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}

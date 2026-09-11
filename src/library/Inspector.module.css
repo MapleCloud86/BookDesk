@@ -1,0 +1,188 @@
+.root {
+  height: 100%;
+  overflow: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  padding: var(--sp-4);
+  animation: right-in var(--dur) var(--ease-out);
+}
+
+@keyframes right-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- 单本 ---------- */
+.single {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.hero {
+  display: flex;
+  gap: var(--sp-4);
+  align-items: flex-start;
+  min-width: 0;
+}
+/* 封面固定宽高，绝不吃掉正文列（历史 bug：lg 的 width:100% 把标题挤成 0 宽） */.heroMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.35;
+  /* 长标题最多 4 行，超出省略（完整标题见 title 提示） */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.author {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.section {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+.sectionTitle {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: var(--sp-2);
+}
+
+.tagEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.tagInputRow {
+  display: flex;
+  gap: 6px;
+}
+.tagInput {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-reader);
+  font-size: var(--text-xs);
+  outline: none;
+}
+.tagInput:focus {
+  border-color: var(--structural);
+}
+
+.field {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 5px 0;
+  font-size: var(--text-sm);
+}
+.fieldLabel {
+  color: var(--text-3);
+  flex: none;
+}
+.fieldValue {
+  color: var(--text-2);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desc {
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+  margin: 0;
+}
+
+/* ---------- 批量 ---------- */
+.batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.batchHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.batchList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.batchItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.batchTitle {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batchMore {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.batchRow {
+  display: flex;
+  gap: 6px;
+}
+
+/* 对话右侧属性栏的头部（带关闭） */
+.paneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+.paneTitle {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}

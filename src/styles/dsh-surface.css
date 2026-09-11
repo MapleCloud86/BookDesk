@@ -1,0 +1,208 @@
+/* ============================================================
+   DSH 表面令牌（对话区 / 轨迹区共用）
+   —— 配色：书案的「纸 / 墨 / 朱批 / 金 / 结构蓝」
+   —— 效果：DSH 的结构与质感（0.5px 细线、层级底色、类别色、渐变）
+   令牌名沿用 DSH 语义（label / layer / border / hover / brand …），
+   取值全部指向书案令牌，因此切换纸墨主题时自动跟随。
+   ============================================================ */
+
+.dsh-surface {
+  /* ---------- 字体（DSH 的密度与可读性） ---------- */
+  --cv-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --cv-font-code: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', Menlo, Courier,
+    'PingFang SC', 'Microsoft YaHei';
+
+  /* ---------- 文字层级（书案墨色） ---------- */
+  --cv-label-1: var(--text);
+  --cv-label-2: var(--text-2);
+  --cv-label-3: var(--text-3);
+  --cv-label-caption: var(--text-faint);
+
+  /* ---------- 面（纸 / 墨分层） ---------- */
+  --cv-base: var(--bg-reader);
+  --cv-layer-1: var(--surface);
+  --cv-layer-2: var(--surface-2);
+  --cv-module: var(--surface-2);
+  --cv-sidebar: var(--surface-2);
+  --cv-input: var(--bg-reader);
+
+  /* ---------- 描边（书案细线，按强度分四档） ---------- */
+  --cv-l1: color-mix(in oklch, var(--line) 45%, transparent);
+  --cv-l2: var(--line);
+  --cv-l3: color-mix(in oklch, var(--line-strong) 80%, transparent);
+  --cv-l4: var(--line-strong);
+
+  /* ---------- 交互 ---------- */
+  --cv-hover: color-mix(in oklch, var(--text) 6%, transparent);
+  --cv-active: var(--structural-soft);
+
+  /* ---------- 主色：结构蓝（DSH 血统）与朱批 ---------- */
+  --cv-brand: var(--structural);
+  --cv-blue: var(--structural);
+  --cv-error: var(--accent);
+  --cv-error-soft: var(--accent-soft);
+  --cv-success: var(--gold);
+  --cv-warn: var(--gold);
+  --cv-warn-2: var(--gold);
+  --cv-warn-soft: var(--gold-soft);
+
+  /* ---------- 类别色：用户 / 助手 / 工具 / 建议 / 错误 ---------- */
+  --cv-cat-user: var(--accent);
+  --cv-cat-user-soft: var(--accent-soft);
+  --cv-cat-assistant: var(--structural);
+  --cv-cat-assistant-soft: var(--structural-soft);
+  --cv-cat-tool: var(--gold);
+  --cv-cat-tool-soft: var(--gold-soft);
+  --cv-cat-proposal: var(--structural-strong);
+  --cv-cat-proposal-soft: var(--structural-soft);
+  --cv-cat-error: var(--accent-strong);
+  --cv-cat-error-soft: var(--accent-soft);
+  --cv-cat-system: var(--text-3);
+  --cv-cat-system-soft: var(--surface-2);
+
+  /* ---------- 时间轴：助手 = TTFT → 解码 渐变（DSH 同款结构） ---------- */
+  --cv-decode: var(--structural);
+  --cv-ttft: color-mix(in srgb, var(--cv-decode) 45%, var(--cv-layer-2));
+  --cv-turn-accent: color-mix(in srgb, var(--structural) 22%, var(--cv-layer-1));
+
+  /* ---------- Markdown ---------- */
+  --cv-bubble: var(--accent-soft);
+  --cv-inline-code: var(--surface-2);
+  --cv-code-block: var(--surface-2);
+  --cv-code-banner: var(--surface-3);
+
+  /* ---------- 阴影 ---------- */
+  --cv-shadow-2: var(--shadow-2);
+  --cv-shadow-3: var(--shadow-3);
+
+  /* ---------- 尺寸 ---------- */
+  --cv-font: 14px;
+  --cv-content-width: var(--cv-user-width, clamp(680px, calc(var(--cv-column, 880px) * 0.64), 920px));
+
+  font-family: var(--cv-font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------
+   类别标签（用户 / 助手 / 工具 / 建议 / 错误）
+   对话区与轨迹区共用；底色为书案对应色的淡版
+   ------------------------------------------------------------ */
+.dsh-cat {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 30px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--cv-cat-system-soft);
+  color: var(--cv-cat-system);
+  font: 500 10px/15px var(--cv-font-family);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.dsh-cat[data-cat='user'] {
+  background: var(--cv-cat-user-soft);
+  color: var(--cv-cat-user);
+}
+.dsh-cat[data-cat='assistant'] {
+  background: var(--cv-cat-assistant-soft);
+  color: var(--cv-cat-assistant);
+}
+.dsh-cat[data-cat='tool'] {
+  background: var(--cv-cat-tool-soft);
+  color: var(--cv-cat-tool);
+}
+.dsh-cat[data-cat='proposal'] {
+  background: var(--cv-cat-proposal-soft);
+  color: var(--cv-cat-proposal);
+}
+.dsh-cat[data-cat='error'] {
+  background: var(--cv-cat-error-soft);
+  color: var(--cv-cat-error);
+}
+
+/* ------------------------------------------------------------
+   书籍实体芯片（对话正文里的 @《书名》）
+   规格取自 DSH 的 ReferenceChip：22px 高、圆角 6、内联 flex、240px 截断
+   差异化：左侧带书的封面色块 + 封面单字，未解析到实体时划线降透明
+   ------------------------------------------------------------ */
+/* 书籍实体：无底色、无边框，仅靠加粗 + 结构蓝区分（输入框与正文一致） */
+.dsh-bookref {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  /* 书名完整显示：不设 max-width 截断，放不下时在芯片内换行 */
+  max-width: 100%;
+  padding: 0;
+  border-radius: 4px;
+  vertical-align: baseline;
+  background: none;
+  color: var(--structural-strong);
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.dsh-bookref:hover {
+  color: var(--structural);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.dsh-bookref-marker {
+  flex: none;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.dsh-bookref-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* 固定像素：与正文字号解耦，保证任何上下文都是同一尺寸 */
+  width: 15px;
+  height: 15px;
+  align-self: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-3);
+  color: #fff;
+  font-family: var(--cv-font-family);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+.dsh-bookref-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dsh-bookref-label {
+  min-width: 0;
+  /* 完整书名：允许换行，不做省略 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dsh-bookref-invalid {
+  background: none;
+  color: var(--cv-error);
+  opacity: 0.75;
+  text-decoration: line-through;
+}
+/* 输入框里的实体：盒宽钉在原文 token 宽度上（无底色时多出的内容向外溢出、不可见，
+   后续文字仍严格对齐）；其余外观与正文完全一致 */
+.dsh-bookref-token {
+  overflow: visible;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+.dsh-bookref-token .dsh-bookref-label {
+  overflow: visible;
+  white-space: nowrap;
+}
+.dsh-bookref-invalid .dsh-bookref-icon {
+  background: var(--surface-3);
+  color: var(--text-faint);
+  text-decoration: none;
+}

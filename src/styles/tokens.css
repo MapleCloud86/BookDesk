@@ -1,0 +1,109 @@
+/* ============================================================
+   书案 · 设计令牌
+   概念：纸 (paper) / 墨 (ink) / 朱批 (vermilion) / 结构蓝 (structural)
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- 字体 ---------- */
+  --font-ui: 'Sora', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'Source Serif 4', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, Consolas, monospace;
+
+  /* ---------- 纸 / 墨 ---------- */
+  --bg: light-dark(oklch(0.974 0.007 86), oklch(0.185 0.012 62));
+  --bg-reader: light-dark(oklch(0.985 0.005 86), oklch(0.165 0.012 62));
+  --surface: light-dark(oklch(0.988 0.004 86), oklch(0.215 0.012 62));
+  --surface-2: light-dark(oklch(0.955 0.008 86), oklch(0.25 0.013 62));
+  --surface-3: light-dark(oklch(0.928 0.011 86), oklch(0.295 0.014 62));
+  --surface-4: light-dark(oklch(0.9 0.013 86), oklch(0.335 0.014 62));
+
+  --text: light-dark(oklch(0.245 0.016 62), oklch(0.938 0.007 82));
+  --text-2: light-dark(oklch(0.43 0.016 62), oklch(0.72 0.009 82));
+  --text-3: light-dark(oklch(0.58 0.014 62), oklch(0.55 0.009 82));
+  --text-faint: light-dark(oklch(0.68 0.012 62), oklch(0.44 0.009 82));
+
+  --line: light-dark(oklch(0.875 0.012 82), oklch(0.335 0.013 62));
+  --line-strong: light-dark(oklch(0.78 0.014 82), oklch(0.44 0.014 62));
+
+  /* ---------- 朱批 (主色) ---------- */
+  --accent: light-dark(oklch(0.545 0.158 31), oklch(0.645 0.155 32));
+  --accent-strong: light-dark(oklch(0.48 0.168 31), oklch(0.70 0.145 32));
+  --accent-soft: light-dark(oklch(0.945 0.036 31), oklch(0.315 0.05 31));
+  --accent-on: light-dark(oklch(0.988 0.006 45), oklch(0.18 0.012 45));
+
+  /* ---------- 结构蓝 (Agent / DSH 血统) ---------- */
+  --structural: light-dark(oklch(0.5 0.08 250), oklch(0.67 0.08 250));
+  --structural-strong: light-dark(oklch(0.43 0.09 252), oklch(0.74 0.07 250));
+  --structural-soft: light-dark(oklch(0.943 0.02 250), oklch(0.29 0.03 250));
+  --structural-on: light-dark(oklch(0.99 0.004 250), oklch(0.17 0.01 250));
+
+  /* ---------- 金 (书签 / 引用) ---------- */
+  --gold: light-dark(oklch(0.62 0.13 85), oklch(0.72 0.13 85));
+  --gold-soft: light-dark(oklch(0.945 0.05 88), oklch(0.32 0.045 88));
+
+  /* ---------- 高亮 (朱批标记) ---------- */
+  --hl-accent: color-mix(in oklch, var(--accent) 16%, transparent);
+  --hl-gold: color-mix(in oklch, var(--gold) 20%, transparent);
+  --hl-structural: color-mix(in oklch, var(--structural) 16%, transparent);
+
+  /* ---------- 字号 (fluid) ---------- */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 2.6rem;
+
+  /* ---------- 阅读字号 (随 fontScale 缩放) ---------- */
+  --reader-size: 1.075rem;
+
+  /* ---------- 间距 ---------- */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4rem;
+
+  /* ---------- 圆角 ---------- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-full: 999px;
+
+  /* ---------- 阴影 ---------- */
+  --shadow-1: 0 1px 2px oklch(0.2 0.02 60 / 0.05);
+  --shadow-2: 0 2px 6px -1px oklch(0.2 0.02 60 / 0.08), 0 1px 2px oklch(0.2 0.02 60 / 0.04);
+  --shadow-3: 0 8px 28px -6px oklch(0.2 0.02 60 / 0.18), 0 3px 8px -3px oklch(0.2 0.02 60 / 0.08);
+
+  /* ---------- 动效 ---------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 340ms;
+
+  /* 与 DeepSeek Harness 对齐的运动令牌（面板/正文边界拖拽用） */
+  --ds-motion-slow: 0.3s;
+  --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* DSH --dsw-alias-scrollbar-hover-l1（宽度指示条） */
+  --handle-bar: light-dark(#d4d4d4, #545557);
+
+  /* ---------- 尺寸 ---------- */
+  --topbar-h: 52px;
+  --statusbar-h: 30px;
+  --left-w: 268px;
+  --right-w: 336px;
+}
+
+:root[data-theme='ink'] {
+  color-scheme: dark;
+}
