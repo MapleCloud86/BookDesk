@@ -33,6 +33,12 @@ export interface SessionApi {
   active: Session | null
   /** 当前会话事件流（按 seq 升序）；草稿态为空 */
   events: SessionEvent[]
+  /**
+   * 当前会话 id（同步读 ref）。
+   * 草稿态下 append() 会立刻建出会话并同步 ref，所以「先 append 再问 id」能拿到刚建的 id ——
+   * M3 起每一轮都要把这个 id 作为 DSH 的 sessionId 发出去。
+   */
+  currentId(): string | null
   /** 回到草稿态：不再预先建空会话，等有内容时再落库 */
   startDraft(): void
   selectSession(id: string): void
@@ -195,6 +201,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active,
       events,
       selectSession: goActive,
+      currentId: () => activeIdRef.current,
       renameSession: (id, title) =>
         setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title } : s))),
       deleteSession: (id) => {

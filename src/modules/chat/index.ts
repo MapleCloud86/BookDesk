@@ -11,6 +11,16 @@
 export { SessionProvider, useSession } from './session/store'
 export type { Session, SessionEvent, SessionEventType } from './session/types'
 
+/**
+ * 桥链路宿主：连接 + 工具处理器 + 会话事件。
+ * 必须挂在 App 层（路由之外）—— 它服务的是「一轮对话」，不是「对话页」，
+ * 页面切走时链路不能断。
+ */
+export { BridgeHost } from './BridgeHost'
+/** 把当前页签发布给桥链路（ui.state 工具要用） */
+export { setShellSection } from './bridge-state'
+/** 哪个会话正在跑：左侧历史列表据此显示运行指示（DSH 式脉冲点） */
+export { getRunningSessionId, subscribeRunning } from './bridge-state'
 /** 对话主区（左栏点「对话」/ 历史会话时渲染的主体） */
 export { ConversationPane } from './ConversationPane'
 /** 轨迹视图（对话 Tab 之一） */

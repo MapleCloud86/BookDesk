@@ -660,6 +660,132 @@
   cursor: default;
 }
 
+/* ------------------------------------------------------------
+   上下文占用环（对齐 DSH 的 ContextMeter）
+   规格取自 DSH：28px 触发钮、14px viewBox / 2px 描边的环、
+   264px 面板（bottom: 100% + 8px、right: 0）、4px 三段进度条。
+   配色映射到书案的类别色：系统=中性灰、工具=金、消息=结构蓝
+   ------------------------------------------------------------ */
+.meterRoot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.meterTrigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cv-label-3);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.meterTrigger:hover,
+.meterTrigger[aria-expanded='true'] {
+  background: var(--cv-hover);
+}
+.meterTrack {
+  fill: none;
+  stroke: var(--cv-l3);
+  stroke-width: 2px;
+}
+.meterFill {
+  fill: none;
+  stroke: var(--cv-label-3);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.meterPanel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 41;
+  box-sizing: border-box;
+  width: 264px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cv-layer-1);
+  box-shadow: var(--cv-shadow-2), 0 0 0 0.5px var(--cv-l2);
+  color: var(--cv-label-2);
+  font-size: 12px;
+  line-height: 20px;
+}
+.meterHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.meterHeadline {
+  color: var(--cv-label-3);
+}
+.meterPercent {
+  color: var(--cv-label-1);
+  font-weight: 500;
+}
+.meterFigures {
+  margin-left: auto;
+  color: var(--cv-label-1);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.meterBar {
+  display: flex;
+  gap: 1px;
+  height: 4px;
+  margin: 10px 0 12px;
+  border-radius: 999px;
+  background: var(--cv-hover);
+  overflow: hidden;
+}
+.meterSegment {
+  flex: none;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--meter-tint, var(--cv-label-3));
+}
+.meterSwatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: baseline;
+  background: var(--meter-tint);
+}
+.meterSystem {
+  --meter-tint: var(--cv-cat-system);
+}
+.meterTools {
+  --meter-tint: var(--cv-cat-tool);
+}
+.meterMessages {
+  --meter-tint: var(--cv-cat-assistant);
+}
+.meterRows {
+  margin: 6px 0 0;
+}
+.meterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.meterRow dt {
+  color: var(--cv-label-2);
+}
+.meterRow dd {
+  margin: 0;
+  color: var(--cv-label-1);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 900px) {
   .scroll {
     padding: 16px 16px 0;

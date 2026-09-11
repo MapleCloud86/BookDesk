@@ -4,7 +4,7 @@
 
 一个**可插拔、可扩展**的阅读工作台框架。正文渲染、批注、目录、引用与智能体（Agent）等能力均由插件组合而成，内核保持极小，边界由契约定义。视觉风格参考 [DeepSeek Harness](https://www.deepseek.com/harness/)（极简、开发者友好、中文为主），并引入「朱批」这一中文阅读传统作为设计语言——纸、墨、朱红。
 
-界面以 **Agent 交互为主**：整体是「左栏列表 + 右主区单页」——左栏主功能区是 新建对话 / 图书馆 / 笔记 / 插件 / Skills 五个扁平条目，下面是历史对话列表；右主区展示所选主体内容，对话区自带「对话 / 上下文 / 轨迹」视图 Tab，跨页共享同一个会话。
+界面以 **Agent 交互为主**：整体是「左栏列表 + 右主区单页」——左栏主功能区是 新对话 / 图书馆 / 笔记 / 插件 / Skills 五个扁平条目，下面是历史对话列表；右主区展示所选主体内容，对话区自带「对话 / 上下文 / 轨迹」视图 Tab，跨页共享同一个会话。
 
 > 想知道**为什么长成这样**（迭代过程、拍板过的决策、当前边界与已知缺口、工程坑）看 [`docs/产品演进与现状.md`](docs/产品演进与现状.md)；本文只讲现状与用法。
 
@@ -13,9 +13,11 @@
 ```bash
 npm install
 npm run dev        # 开发服务器（默认 http://localhost:5173）
-npm run build      # 类型检查 + 生产构建
+npm run build      # 类型检查 + 模块边界与文档守卫 + 生产构建
 npm run preview    # 预览构建产物
 ```
+
+改这个仓库的人（或 Agent）先读 `AGENTS.md`：交付前必跑哪些验收脚本、哪些是硬边界、迭代后必须同轮同步什么，都在那里；能机器检查的规则已经写进 `scripts/check-boundaries.mjs`（R1–R10，随 `npm run build` 强制）。
 
 ## 设计概念
 
@@ -97,7 +99,7 @@ dev 构建下在控制台读 `__shuanProfiler.report()`（`renders` = 各组件�
 ┌ 左栏（列表） ────────┬ 右主区（单页，展示左栏选中项的主体内容） ─────────┐
 │ 书案                  │ 对话    → 会话头部 + 视图 Tab：对话 / 上下文 / 轨迹  │
 │ ── 主功能区（图标+文字）│ 图书馆  → 书库主体页面（工具栏 + 视图 + 属性栏）    │
-│   ✎ 新建对话          │ 笔记    → 批注记录（当前为入口占位）                │
+│   ✎ 新对话            │ 笔记    → 批注记录（当前为入口占位）                │
 │   ▤ 图书馆            │ 插件    → 插件扩展系统（已注册扩展 + 加载计划）      │
 │   ✎ 笔记              │ Skills  → 内置技能列表，点击即在对话里下达           │
 │   ▣ 插件              │ 设置    → Agent 运行时 / 数据 / 外观 / 开发者      │
@@ -129,7 +131,8 @@ dev 构建下在控制台读 `__shuanProfiler.report()`（`renders` = 各组件�
 - **对话视图 Tab 复用 DSH 对话界面的页签规格**：`gap 36px`、`13px/500`、激活态下划 2px 圆角条（颜色取结构蓝，对应 DSH 的 business-primary）；
 - **对话内容展示同样按 DSH 规格实现**（见下节）；
 - **会话事实源在书案侧**：每次对话按 append-only 事件流写入 IndexedDB（`sessions` + `session:<id>:events`）。DeepSeek Harness 只作执行引擎——回复转成 `assistant.message`、动作转成 `proposal.create`，你在卡片或「轨迹」检查器里点「应用」后才由 `applyStewardAction` 写书库。
-- **会话按需创建（懒建）**：点「新建对话」只是回到**草稿态**——列表里不会多出条目；直到第一条消息真正落库时才创建会话，标题取该条消息的前 18 字。启动时会顺手清掉历史遗留的空会话（连同其事件键），所以「发出一句话」和「历史里多一条」始终一一对应。
+- **会话按需创建（懒建）**：点「新对话」只是回到**草稿态**——列表里不会多出条目；直到第一条消息真正落库时才创建会话，标题取该条消息的前 18 字。启动时会顺手清掉历史遗留的空会话（连同其事件键），所以「发出一句话」和「历史里多一条」始终一一对应。
+- **历史列表的运行指示**：正在跑的那一轮会在对应会话行显示一个 DSH 同款脉冲点（8px 圆点、1s ease-in-out 交替淡入淡出，取自 DSH InputBar 的 `pending` 点），标题同时转为结构蓝；运行状态活在模块级状态里（`bridge-state.ts`），所以切到图书馆/阅读页也照样显示。**删除会话需二次确认**：走 shadcn Dialog（`src/platform/ui/confirm-dialog.tsx`，可复用的受控确认框；朱批色确认键、默认焦点在取消上），文案写明事件流会一并删除、不可撤销 —— 不再用系统弹窗。
 - **会话是工作台级的，不绑定某一本书**：主界面对话面向整个书库（筛选 / 整理 / 查询），阅读页只做阅读、不挂 Agent——两者的定位不同，因此不再有「当前正在读」这类隐式上下文：`SessionLink` 与阅读页的自动关联已移除。需要某一本书时由用户 `@` 显式提及（写进 `user.message.mentions` 并加进 prompt 前缀），或让 Agent 用只读工具去书库查。
 
 ## 扩展点
@@ -242,7 +245,7 @@ registerImporter({
 | 工具调用 | 合成一行：序号图标 + 工具名（400 字重）+ 2px 分隔点 + 13px 灰色参数摘要（省略号）；点击展开结果卡片（`0.5px` 描边、`12px` 圆角）；运行中带 DSH 同款扫光动画 |
 | 思考中 | DSH `turnStatus` 同款渐变文字 shimmer（1.8s 循环） |
 | 待确认卡片 | 取自 DSH 审批卡：20px 圆角、顶部色带 + 圆点；自动应用为结构蓝带、删除类为红带（`需确认`） |
-| 书籍实体（@ 引用：输入框与正文） | 输入框里打 `@` 唤起候选菜单（对齐 DSH 的输入触发菜单：20px 圆角、`max-height 320px`、贴输入卡上沿 4px、40px 行高、选中行 hover 底色），空查询给「最近在读」8 本，输入关键词按**标题前缀 → 标题包含 → 作者 → 标签**排序过滤；`↑ ↓` 选择、`Enter/Tab` 插入、`Esc` 关闭，插入后草稿里是 `@《书名》` 并把光标落在其后。**输入框里也把 `@《书名》` 画成同一款芯片**：真实 textarea 保留（中文输入法、光标、选区、撤销都是原生），文字设为透明、光标与选区可见，下层用排版完全一致的镜像层渲染芯片，芯片宽度按原文 token 的**实测宽度**（canvas measureText）钉住，因此换行与光标位置始终对齐（实测 textarea 与镜像层的 scrollWidth/scrollHeight 完全一致，滚动同步）。发送时把提到的书以 `mentions: [{id, title}]` 写进 `user.message` 事件，并在给模型的 prompt 前加 `[提及书籍：doc-paper《…》]`。正文里 `@《书名》` 渲染成**书籍实体芯片**（DSH 的 ReferenceChip 规格：22px 高、圆角 6、内联 flex；书案的差异化是左侧带封面色块与封面单字）。**点击不跳转阅读页，而是在右侧打开属性栏**——直接复用图书馆页的 `Inspector`（进度 / 评分 / 分类 / 标签 / 元数据，可编辑，带关闭按钮；窄屏 <980px 自动收起）。**书名完整显示、不省略**：芯片不设宽度上限，放不下时在芯片内部换行；候选菜单里的书名同样不截断。输入框里的实体**不显示 `@`、不加底色**，只用**加粗 + 结构蓝**区分（保留小封面图标，盒宽钉在原文 token 宽度上——没有底色时多出的内容向外溢出、不可见，后续文字仍严格对齐）；**删除是整体的**：退格或 Delete 命中 `@《书名》` 时一次删掉整块，选区只要碰到芯片就连同整个芯片删除，不会退化成文字。对齐方式：芯片与原文 token 的宽度差**按 token 实测补偿**（`margin-right = token 宽 − 芯片自然宽`，实测 ±5–12px，源于 Chrome 对全角标点的压缩），因此书名完整显示、后续文字与光标位置仍与 textarea 精确一致（实测差 0px），书库里查不到时转为划线降透明的失效态；助手回复的 Markdown 行内同样识别（`《书名》` 不带 @ 仍是普通文本） |
+| 书籍实体（@ 引用：输入框与正文） | 输入框里打 `@` 唤起候选菜单（对齐 DSH 的输入触发菜单：20px 圆角、`max-height 320px`、贴输入卡上沿 4px、40px 行高、选中行 hover 底色），空查询给「最近在读」8 本，输入关键词按**标题前缀 → 标题包含 → 作者 → 标签**排序过滤；`↑ ↓` 选择、`Enter/Tab` 插入、`Esc` 关闭，插入后草稿里是 `@《书名》` 并把光标落在其后。**输入框里也把 `@《书名》` 画成同一款芯片**：真实 textarea 保留（中文输入法、光标、选区、撤销都是原生），文字设为透明、光标与选区可见，下层用排版完全一致的镜像层渲染芯片，芯片宽度按原文 token 的**实测宽度**（canvas measureText）钉住，因此换行与光标位置始终对齐（实测 textarea 与镜像层的 scrollWidth/scrollHeight 完全一致，滚动同步）。发送时把提到的书以 `mentions: [{id, title}]` 写进 `user.message` 事件，并在给模型的 prompt 前加 `[提及书籍：doc-paper《…》]`。正文里 `@《书名》` 渲染成**书籍实体芯片**（DSH 的 ReferenceChip 规格：22px 高、圆角 6、内联 flex；书案的差异化是左侧带封面色块与封面单字）。**点击不跳转阅读页，而是在右侧打开属性栏**——直接复用图书馆页的 `Inspector`（进度 / 评分 / 分类 / 标签 / 元数据，可编辑，带关闭按钮；窄屏 <980px 自动收起）。**书名完整显示、不省略**：芯片不设宽度上限，放不下时在芯片内部换行；候选菜单里的书名同样不截断。输入框里的实体**不显示 `@`、不加底色**，只用**加粗 + 结构蓝**区分（保留小封面图标，盒宽钉在原文 token 宽度上——没有底色时多出的内容向外溢出、不可见，后续文字仍严格对齐）；**删除是整体的**：退格或 Delete 命中 `@《书名》` 时一次删掉整块，选区只要碰到芯片就连同整个芯片删除，不会退化成文字。对齐方式：芯片与原文 token 的宽度差**按 token 实测补偿**（`margin-right = token 宽 − 芯片自然宽`，实测 ±5–12px，源于 Chrome 对全角标点的压缩），因此书名完整显示、后续文字与光标位置仍与 textarea 精确一致（实测差 0px），书库里查不到时转为划线降透明的失效态；助手回复的 Markdown 行内同样识别 `@《书名》`（查不到 → 失效态）。**助手自然写出的 `《书名》` 也成芯片，但用更大的卡片**：封面 + 书名 + 作者·分类 + 「格式 / 阅读状态 / 评分 / 批注数」四枚标签，仍是内联 flex，照旧随文字换行、不打断段落；**只有命中书库才渲染**，命中不了就保持原文——解析逐级放宽：精确 → 归一化（全角/标点/空白）→ 主标题（`：`·`(` 之前）→ 包含关系；因为模型是读到工具结果里的全称再自然简写的（实测 `携驴旅行记 (译文随笔)` → 《携驴旅行记》、`创新设计:如何打造赢得用户的产品、服务与商业模式` → 《创新设计》），只比相等会让绝大多数书籍实体渲染不出来；**歧义（同时命中多本）一律保持原文**，宁可不成卡片也不挂错书。卡片内「书名最多两行、整卡最大 420px」（导入书的标题常上百字），完整标题在悬停提示与右侧属性栏里都能看到——模型引用的《论语》这类库外书名不该让整篇文章挂满失效标记；表格单元格里自动降级成紧凑芯片，免得撑高行高；点击与芯片同义（右侧属性栏打开这本书），键盘 Enter/Space 同样可触发 |
 | 输入卡 | 圆角 22px、`max-width: 列宽 + 32px`、`0 0 0 0.5px var(--cv-l2)` 细描边 + DSH 柔和阴影、文本域 14px/24px，右下角圆形品牌色发送键 |
 | 正文宽度把手 | 与 DSH 一样**默认就有**：正文列两侧各一条 40px 把手（`left/right: calc(50% ± 列宽/2 + 24px)`，z-index 8、`col-resize`）。悬停/拖拽时出现 **3px 圆角长条**，两端各 52px 渐隐、中心 ±12px 实心，位置骑在指针 Y 上（`--pointer-y` 跟随鼠标上下滑动）；拖拽按 DSH 的 `outwardWidth` 计算（`base + 向外位移 × 2`，pointer capture + rAF 节流），落盘到 `localStorage['shuan.chatWidth']`，输入框旁显示「宽度 Npx · 自适应」可一键回到自适应 |
 
@@ -280,7 +283,7 @@ Markdown 由 `src/modules/chat/Markdown.tsx` 零依赖渲染（标题 / 段落 /
 
 ### 用量与用时
 
-DSH 的 headless 模式不会把 token 用量打到 stdout，但会写进独立 DSH 目录下的会话日志（`storages/session_projcache/sessions/session-*.json` 的 `record.rows.tokenUsage`）。桥在每次 `/ask` 返回后读取该文件，把 **真实用量**（未缓存输入 / 输出 / 缓存读 / 缓存写）与 `contextBreakdown`（系统 / 工具 / 消息）一并回传；书案把用量、模型用时（step 级）与时间戳写进 `assistant.message` 事件，于是助手底部信息条展示的就是真值——例如一次真实调用：`11,052 tokens`（输入 2,036 · 缓存读 8,960 · 输出 56）、用时 2.1s。
+用量分两个来源，各管一段。**每次调用的 token 数就在会话事件里**（`assistant/message.usage`：`inputTokens` 是未缓存输入，与投影缓存的 `last.buckets` 实测完全一致），随 SSE 回流后写进书案的 `assistant.message` 事件；而**上下文分解**（系统 / 工具 / 消息）与**上下文窗口**只存在于 DSH 的投影缓存（`storages/session_projcache/sessions/<sessionId>.json` 的 `record.rows.contextBreakdown` / `contextPressure`），因此桥新增 `GET /api/usage?sessionId=` **按会话 id 精确读**该文件（M3 之前是「按 mtime 猜哪个文件是本次调用」，已删除）。两者在 UI 上合流：上下文五项只并入最后一条助手消息，绝不覆盖事件里更精确的 token 计数。助手底部信息条展示的就是真值——例如一次真实调用：`11,052 tokens`（输入 2,036 · 缓存读 8,960 · 输出 56）、用时 2.1s。
 
 ### 2. 结构化动作（12 种，按风险分级）
 
@@ -301,7 +304,17 @@ DSH 的 headless 模式不会把 token 用量打到 stdout，但会写进独立 
 
 ### 4. 上下文（A 层放开）
 
-每轮把**全字段元数据** + 批注全文 + 统计 + 当前界面状态 + 本会话近期轨迹拼给模型（正文不进 prompt，按需用 `book.content` 读）。桥侧协议见 `server/dsh-bridge.mjs`：`POST /ask` 接收 `{prompt, context, tools, observations, step, transcript}`，返回 `{message, toolCalls, suggestions}`；书案循环最多 6 步。
+**没有「每轮拼给模型的巨型快照」**：只发用户消息（`POST /api/prompt {sessionId, prompt}`），需要事实时由模型自己调工具现取。事实源在书案侧（append-only 事件流），**会话与工具调用的权威在 DSH**：一轮只提交一次，多步由 DSH 自己的 agent-loop 走，事件经 SSE 回流映射成书案事件。桥侧协议见 `server/dsh-bridge.mjs`：
+
+| 通道 | 方向 | 用途 |
+| --- | --- | --- |
+| `POST /api/prompt` | 浏览器 → 桥 | 提交一轮（`sessionId` 即书案会话 id，同一个 id 续在同一 agent 上） |
+| `GET /api/stream`（SSE） | 桥 → 浏览器 | 工具调用请求 + 会话事件 + 会话状态 |
+| `POST /api/tool-result` | 浏览器 → 桥 | 工具执行回执 |
+| `POST /tool-call` | MCP 子进程 → 桥 | 模型要调工具（桥再转给浏览器） |
+| `GET /api/usage` | 浏览器 → 桥 | 按 sessionId 读用量与上下文分解 |
+
+工具经 `server/shuan-mcp.mjs`（手写 MCP stdio 服务器）暴露为 `mcp__shuan__*`，因此模型是**原生调用**工具、而不是读 prompt 里的约定再回一段 JSON。写动作是唯一的例外：模型只能通过 `propose_actions` **提交建议**，落地仍由书案的信任档决定。
 
 ## 接入 DeepSeek Harness 作为工作台 Agent
 
@@ -404,13 +417,40 @@ interface WorkbenchDocument {
 }
 ```
 
-示例内容见 `src/data/documents.ts`（论文 / 文章 / 书章三篇，均为自创文本）。
+示例内容见 `src/modules/library/seed/documents.ts`（论文 / 文章 / 书章三篇，均为自创文本）。
+
+## EPUB 导入的验收方式
+
+EPUB 的排版千奇百怪（同一份规范，实际是 calibre / epub-gen / 各家出版社各写一套），
+所以导入器不是「写完就算」，而是有一组拿真实书当素材跑出来的验收脚本：
+
+```bash
+# 1) 导入器本身的验收：在真实 Chromium DOM 里跑 src/modules/library/importers/epub.ts，
+#    以「书自己声明的 nav / ncx 目录」和「正文实际引用的图片字节」为基准对账。
+node scripts/epub-verify.mjs book1.epub book2.epub
+EPUB_LIST=corpus.txt EPUB_JSON=out.json node scripts/epub-verify.mjs   # 批量（每行一个路径）
+
+# 2) 端到端验收：起 dev server 后，真实导入 → 打开阅读页 → 点目录跳转 / 目录高亮跟随 / 插图能否解码。
+node scripts/epub-e2e.mjs http://localhost:5173/ book1.epub book2.epub
+```
+
+`src/modules/library/importers/epub.ts` 里几条踩过的坑（都有对应验收项）：
+
+| 现象 | 原因 |
+| --- | --- |
+| 目录只有「一章一条」、没有层级 | 旧实现按 spine 拼目录，没用书里的 nav / ncx |
+| 部分书整本没有插图 | `<img>` 被包在 `<p>` / `<span>` / `<blockquote>` 里，被当成段落文本丢掉 |
+| 图片元素有、但显示不出来 | manifest 不写 `media-type`、href 结尾是「.」时按扩展名认不出图 |
+| 目录点不动 | 目录 `#fragment` 要落到具体小节，块 id 与锚点必须同一套命名 |
+| 长书目录面板全是灰的 | 面板与正文同一次提交渲染，面板自测 DOM 会读到空正文（要等布局完成再校正） |
+
+导入结果是「导入时算好写进本地库」的，所以**已经导入过的书需要重新导入一次**才会拿到新目录与插图。
 
 ## 系统架构可视化页
 
 访问 `#/architecture`（或设置页「开发者 → 查看系统架构」）进入一个**独立的架构页**，把当前系统画成可交互的分层图：
 
-- **七个分层**（共 47 个节点）：应用层（右主区单页路由 + 阅读宿主）→ 对话与轨迹层（对话主区 / 书籍实体 / 命令面板 / 宽度把手 / Markdown / 轨迹 / 会话事件流 / DSH 表面令牌）→ 插件层 → 扩展点层（含规划中的 Tool / Skill 注册表）→ **华安运行时层**（Agent 循环 / 只读工具集 / 动作执行器 / 信任档 / 上下文拼装 / 用量采集 / 驱动注册表 / 本地桥 / DSH）→ 内核层（含书库字段注册表与查询引擎）→ 数据层；连接线上标注路由、`register*` API、事件流与桥协议；
+- **七个分层**（共 51 个节点）：应用层（右主区单页路由 + 阅读宿主）→ 对话与轨迹层（对话主区 / 书籍实体 / 上下文占用环 / 命令面板 / 宽度把手 / Markdown / 轨迹 / 会话事件流 / DSH 表面令牌）→ 插件层 → 扩展点层（含规划中的 Tool / Skill 注册表）→ **华安运行时层**（本地循环（仅示例驱动）/ 只读工具集 / 动作执行器 / 信任档 / 界面状态与工具环境 / MCP 工具服务器 / 常驻会话运行时 / 会话事件映射 / 用量与上下文读数 / 本地桥 / 桥链路宿主 / DSH 共 12 个节点）→ 内核层（含书库字段注册表与查询引擎）→ 数据层；连接线上标注路由、`register*` API、事件流与桥协议；
 - **数据流** 展示五条链路：对话执行流（工具循环 + 信任档 + 撤销）、用量与计时流、阅读流、书库查询流、持久化与备份流；
 - 点击任意节点，右侧检查器显示其文件路径、版本、契约与职责；
 - 顶部统计条：阅读器 / 面板 / Agent / 命令**实时读取注册表**，只读工具数与动作数（含需确认数量）读取源码常量。
@@ -430,19 +470,30 @@ interface WorkbenchDocument {
 
 ```
 src/
-  shell/        Agent 壳层（AgentShell 左栏+右栏 / ConversationPane 对话主区）
-  session/      会话与事件流（SessionProvider / useSession，IndexedDB 持久化）
-  pages/        独立页（笔记 / 插件 / Skill / 设置）
-  library/      书籍库（store / HomePage / views / ShelfView / importers / reading）
-  core/         内核：类型契约、注册表、状态、插槽、Agent 契约
-  data/         统一内容模型 + 示例文档
-  plugins/      阅读工作台插件（reader / toc / notes / references）
-  architecture/ 系统架构可视化页
-  components/   外壳（TopBar / Dock / StatusBar / CommandPalette / ReaderHost / Welcome）
-  lib/          主题（theme.tsx）+ 轻量哈希导航（router.ts）
-  styles/       设计令牌 + 基础样式
-  App.tsx       路由组合（Agent 壳层 / 图书馆 / 笔记 / 插件 / Skill / 设置 / 阅读 / 架构）+ Provider
+  app/          装配层：路由组合（App.tsx）· 左栏壳层（AgentShell）· 独立页 · 插件引导 · 系统架构可视化页
+  modules/      业务模块：一个模块一个端口（index.ts），跨模块只能走端口
+    library/    书库：Book / Category · 字段注册表 · 查询引擎 · 四视图 · 属性栏 · 导入器 · 备份 · 种子
+    reading/    阅读：阅读页 · 阅读器宿主与按 kind 分发的阅读器 · 目录 / 引用面板 · 命令面板 · 状态栏
+    notes/      笔记（预留）：只放 Annotation 类型 + NotesPort 契约 + 批注面板，实现暂由 library 代管
+    chat/       对话：会话与 append-only 事件流 · 对话主区（三视图 Tab）· 轨迹 · 书籍实体与 @ 提及 · 桥链路宿主
+    agent/      华安：只读工具 · 动作执行器 · 信任档 · 界面状态与工具环境 · 驱动 · 内置技能
+  platform/     平台层：注册表、扩展契约、UI 原语、通用 KV、主题、路由、面板宿主契约
+    ui/         shadcn 原语（复制式，可改）
+    storage/kv.ts  通用键值存储（不认识任何业务类型）
+  styles/       设计令牌（tokens.css · dsh-surface.css · shadcn.css）+ 基础样式
   main.tsx      启动（bootPlugins + bootImporters + 渲染）
+
+server/         本地运行时（Node 进程，不参与前端构建）
+  dsh-bridge.mjs    本地桥：HTTP + SSE，前端只认它一个入口
+  dsh-runtime.mjs   常驻会话运行时（dsh --profile sdk）
+  shuan-mcp.mjs     MCP 工具服务器：模型侧的工具与动作契约
+  shuan.patch.yml   dsh 覆盖层：人格 / 关掉原生工具行 / 挂上 MCP 服务器
+
+scripts/        守卫与验收脚本
+  check-boundaries.mjs  模块边界与文档守卫（R1–R10，挂进 npm run build）
+  nav-verify.mjs        路由与 hook 冒烟（需要 dev server）
+  bridge-verify.mjs     桥 / 常驻会话 / MCP 链路验收（零额度）
+  epub-verify.mjs       EPUB 导入器验收
 ```
 
 ## 接入真实 DeepSeek Harness
@@ -450,12 +501,12 @@ src/
 「读书管家」默认用内置示例驱动（mock）；要切换到真实的 DeepSeek Harness，运行本地桥并按两步连接：
 
 ```bash
-npm run agent                     # 启动本地桥：http://127.0.0.1:8790
+npm run agent                     # 启动本地桥：http://127.0.0.1:8790（含 --watch：改桥代码自动重启）
 ```
 
 浏览器侧：打开 `#/`（对话页）→ 头部驱动芯片在桥就绪后会自动切到 **DeepSeek Harness**（也可手动点芯片切换 / 重试）。此后华安会：先调只读工具查书库 → 给出结论 → 产出结构化动作；写动作按权限档执行（默认逐条确认，可切到自动应用；删除类始终需确认），执行结果回到对话里并带「撤销这一批」。
 
-**独立运行（推荐）**：书案自带一套与全局 `~/.dsh` 解耦的 DSH 运行时——管家面板右上「⚙」可配置独立的 **DSH 运行目录**（默认 `./agent/dsh-home`）、**模型**与**独立 API Key**（Key 只写入该目录 `_shuan.json`，权限 0600，不存浏览器、不回传）。桥以 `DEEPSEEK_API_KEY` 注入子进程，首次调用会自动在独立目录内就绪 headless profile。
+**独立运行（推荐）**：书案自带一套与全局 `~/.dsh` 解耦的 DSH 运行时——管家面板右上「⚙」可配置独立的 **DSH 运行目录**（默认 `./agent/dsh-home`）、**模型**与**独立 API Key**（Key 只写入该目录 `_shuan.json`，权限 0600，不存浏览器、不回传）。桥以 `DEEPSEEK_API_KEY` 注入子进程，首次调用会自动在独立目录内就绪 **sdk profile**（常驻会话；`server/shuan.patch.yml` 覆盖层关掉原生工具行、挂上书案的 MCP 服务器）。
 
 环境变量（可选）：
 

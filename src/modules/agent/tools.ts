@@ -110,64 +110,39 @@ export const TOOLS: ToolSpec[] = [
     name: 'library.search',
     description:
       '按任意字段筛选/排序/分组书库（与图书馆页同一套查询模型）。字段可用：书名/作者/出版社/分类/格式/标签/阅读进度/评分/出版年/语言/ISBN/文件大小/入库时间/最近阅读/批注数/正文字数/有正文。运算符：contains|notContains|equals|startsWith|endsWith|empty|notEmpty|is|isNot|anyOf|allOf|noneOf|eq|ne|gt|gte|lt|lte|between',
-    params: {
-      search: '全文关键词（可空）',
-      filters: '条件数组 [{field,op,value}]；日期/数字区间用 value:[min,max]',
-      join: 'and | or（默认 and）',
-      sort: '排序 [{field,dir}]，多关键字按顺序',
-      groupBy: '分组字段或 none',
-      limit: '返回条数上限（默认 40）',
-    },
-    example:
-      '{"filters":[{"field":"publisher","op":"empty"}],"sort":[{"field":"addedAt","dir":"desc"}]}',
   },
   {
     name: 'library.stats',
     description: '书库统计：总数、未读/在读/读完、按分类与格式分布、批注数',
-    params: {},
   },
   {
     name: 'book.get',
     description: '取一本书的全部字段（含描述、ISBN、字数、批注数、正文块数）',
-    params: { id: '书籍 id' },
-    example: '{"id":"b-philosophy"}',
   },
   {
     name: 'book.outline',
     description: '取一本书的目录（标题层级与块 id）',
-    params: { id: '书籍 id' },
   },
   {
     name: 'book.content',
     description:
       '分页读取正文（按块）。用 offset/limit 翻页，或用 grep 在正文里搜关键词（返回命中块）。块 id 可用于 add-note 定位。',
-    params: {
-      id: '书籍 id',
-      offset: '起始块（默认 0）',
-      limit: '块数（默认 20）',
-      grep: '关键词（可选）',
-    },
-    example: '{"id":"doc-paper","grep":"插件","limit":10}',
   },
   {
     name: 'notes.list',
     description: '列出批注（可限定某本书），返回 id、原文摘录、我的笔记、时间',
-    params: { bookId: '可选：限定书籍', limit: '条数（默认 30）' },
   },
   {
     name: 'notes.search',
     description: '在批注原文与笔记里搜关键词',
-    params: { q: '关键词' },
   },
   {
     name: 'session.recent',
     description: '最近若干条会话事件（用户说了什么、你回了什么、建议有没有被应用）',
-    params: { limit: '条数（默认 12）' },
   },
   {
     name: 'ui.state',
     description: '当前界面状态：所在页签、视图、选中的书、正在生效的筛选与排序',
-    params: {},
   },
 ]
 

@@ -62,19 +62,21 @@ export interface StewardContext {
     selectedBookIds: string[]
     query: { search: string; filters: string[]; join: FilterJoin; sort: string[]; groupBy: GroupField }
   }
-  /** 本会话近期轨迹（含建议是否已应用） */
-  transcript: { role: 'user' | 'assistant' | 'tool' | 'system'; text: string }[]
 }
 
 /* ---------------- 工具（只读，书案本地执行） ---------------- */
 
+/**
+ * 只读工具的**书案侧**描述（人类读的：设置页 tooltip、插件页表格、上下文 Tab）。
+ *
+ * 模型看到的契约（description + inputSchema）不在这里 —— M2 起它由
+ * `server/shuan-mcp.mjs` 提供给 MCP，那里的工具名必须与这里逐一对应，
+ * 由 `scripts/check-boundaries.mjs` 的 R8 守卫。
+ * 原先这里的 params / example 是旧桥用来拼 prompt 的，已随 /ask 一起删除。
+ */
 export interface ToolSpec {
   name: string
   description: string
-  /** 参数说明（给人话与给模型的 JSON schema 双用） */
-  params: Record<string, string>
-  /** 传参示例 */
-  example?: string
 }
 
 export interface ToolCall {
@@ -189,16 +191,9 @@ export interface DriverReply {
   usage?: TokenUsage | null
 }
 
-/** 一轮对话中累积的消息（喂给多步循环） */
-export interface TurnMessage {
-  role: 'user' | 'assistant' | 'tool'
-  text: string
-}
-
 export interface AskOptions {
   ctx: StewardContext
   tools: ToolSpec[]
-  transcript: TurnMessage[]
   /** 已执行的工具调用与结果（本轮） */
   observations: { name: string; args: string; ok: boolean; content: string }[]
   step: number
@@ -211,5 +206,10 @@ export interface AgentDriver {
   kind: 'mock' | 'dsh'
   /** 是否可实际调用（mock 恒为 true；dsh 取决于连接） */
   ready: boolean
-  ask(prompt: string, options: AskOptions): Promise<DriverReply>
+  /**
+   * 本地一步问答（只有 mock 驱动实现）。
+   * dsh 驱动不走这条路：一轮对话由常驻会话承担（sendPrompt + SSE 事件流），
+   * 工具调用、多步与用量都在 DSH 侧，书案不再驱动外部循环。
+   */
+  ask?(prompt: string, options: AskOptions): Promise<DriverReply>
 }

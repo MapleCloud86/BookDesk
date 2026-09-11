@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   BookOpen,
@@ -10,7 +10,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react'
-import { useSession } from '@/modules/chat'
+import { getRunningSessionId, subscribeRunning, useSession } from '@/modules/chat'
 import { useInspectBookId, useLibraryActions } from '@/modules/library'
 import { Inspector } from '@/modules/library'
 import { navigate } from '@/platform/router'
@@ -19,6 +19,7 @@ import { ConversationPane } from '@/modules/chat'
 import { cn } from '@/platform/utils'
 import s from './shell.module.css'
 import { useRenderProbe } from '@/platform/dev-profiler'
+import { ConfirmDialog } from '@/platform/ui/confirm-dialog'
 
 /* ============================================================
    壳层：左侧列表（对话 / 图书馆 / 笔记 / 插件 / Skill）
@@ -71,6 +72,10 @@ function Rail({
   dshOk: boolean
 }) {
   const session = useSession()
+  /** 哪个会话在跑：只用于列表里的运行指示（运行状态活在模块级，见 bridge-state） */
+  const runningSessionId = useSyncExternalStore(subscribeRunning, getRunningSessionId)
+  /** 待确认删除的会话：非空即打开确认框（删对话不进系统弹窗） */
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null)
 
   const go = (hash: string) => {
     onNavigate()
@@ -99,7 +104,7 @@ function Rail({
             }}
           >
             <SquarePen className="size-4" />
-            <span className={s.railItemLabel}>新建对话</span>
+            <span className={s.railItemLabel}>新对话</span>
           </button>
 
           {MAIN_ITEMS.map((it) => (
@@ -121,38 +126,61 @@ function Rail({
             <span>{session.sessions.length}</span>
           </div>
           {session.sessions.length === 0 && <div className={s.railEmpty}>还没有对话</div>}
-          {session.sessions.map((sess) => (
-            <button
-              key={sess.id}
-              className={cn(
-                s.railItem,
-                s.railItemTight,
-                active === 'chat' && sess.id === session.activeId && s.railItemActive,
-              )}
-              onClick={() => {
-                session.selectSession(sess.id)
-                go('#/')
-              }}
-              title={sess.title}
-            >
-              <span className={s.railItemLabel}>{sess.title}</span>
-              <span
-                className={s.railX}
-                role="button"
-                tabIndex={0}
-                aria-label={`删除会话 ${sess.title}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  session.deleteSession(sess.id)
-                  toast('会话已删除')
+          {session.sessions.map((sess) => {
+            const running = sess.id === runningSessionId
+            return (
+              <button
+                key={sess.id}
+                className={cn(
+                  s.railItem,
+                  s.railItemTight,
+                  active === 'chat' && sess.id === session.activeId && s.railItemActive,
+                )}
+                onClick={() => {
+                  session.selectSession(sess.id)
+                  go('#/')
                 }}
+                title={running ? `${sess.title}（运行中）` : sess.title}
               >
-                <Trash2 className="size-3" />
-              </span>
-            </button>
-          ))}
+                {/* 运行中：DSH 同款脉冲点（8px 圆点 · 1s ease-in-out 交替淡入淡出） */}
+                {running && <span className={s.railDot} aria-hidden />}
+                <span className={cn(s.railItemLabel, running && s.railItemLabelRunning)}>
+                  {sess.title}
+                </span>
+                <span
+                  className={s.railX}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`删除会话 ${sess.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    // 二次确认走 shadcn Dialog（见文件末尾），不再用系统弹窗
+                    setPendingDelete({ id: sess.id, title: sess.title })
+                  }}
+                >
+                  <Trash2 className="size-3" />
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+        title={`删除对话「${pendingDelete?.title ?? ''}」？`}
+        description="该对话的事件流会一并删除，此操作不可撤销。"
+        confirmLabel="删除"
+        destructive
+        onConfirm={() => {
+          if (!pendingDelete) return
+          session.deleteSession(pendingDelete.id)
+          toast('会话已删除')
+        }}
+      />
 
       <div className={s.railFoot}>
         <span className={cn(s.statusDot, dshOk ? s.statusOn : s.statusOff)} />

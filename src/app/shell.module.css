@@ -582,8 +582,40 @@
 
 /* ---------------- 壳层补充 ---------------- */
 .railItemTight {
-  font-size: var(--text-xs);
+  /* 会话记录缩进：主功能项是「图标 + 文字」（图标 16px，文字落在 40px）。
+     这里给到 32px 内边距，文字正好与上方主项文字同一条竖线，
+     相对「历史对话」标题则明显缩进一层。 */
+  position: relative;
+  padding-left: 32px;
+  /* 与主功能项同一号（0.8125rem）—— 此前用 --text-xs（0.75rem）偏小 */
+  font-size: var(--text-sm);
   color: var(--text-2);
+}
+
+/* 运行指示：DSH 的 pending 点（8px 圆点 · 1s ease-in-out 交替淡入淡出）。
+   绝对定位放在缩进区内 —— 出现/消失都不会把标题挤动。 */
+.railDot {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--structural);
+  animation: rail-pending 1s ease-in-out infinite alternate;
+}
+@keyframes rail-pending {
+  0% {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 运行中的标题用结构蓝强调（点已经在动，文字不再加动效，免得整行都在闪） */
+.railItemLabelRunning {
+  color: var(--structural);
 }
 
 .footBtn {

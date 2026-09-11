@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { navigate } from '@/platform/router'
 import { useLibraryActions, useLibrarySelector } from '@/modules/library'
 import { useTheme } from '@/platform/theme'
@@ -11,6 +11,7 @@ import { BUILTIN_SKILLS } from '@/modules/agent'
 import { TOOLS } from '@/modules/agent'
 import { ACTION_SCOPE } from '@/modules/agent'
 import { Button } from '@/platform/ui/button'
+import { ConfirmDialog } from '@/platform/ui/confirm-dialog'
 import { IconMoon, IconSun } from '@/platform/ui/icons'
 import { Download, Merge, NotebookPen, Upload, Wand2 } from 'lucide-react'
 import s from './pages.module.css'
@@ -266,6 +267,9 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const modeRef = useRef<'restore' | 'merge'>('restore')
 
+  /** 待确认的恢复备份文件：restore 会替换整个书库，先确认再执行 */
+  const [pendingRestore, setPendingRestore] = useState<File | null>(null)
+
   return (
     <div className={s.page}>
       <PageHeader title="设置" sub="Agent 运行时 · 数据 · 外观 · 开发者" />
@@ -330,7 +334,23 @@ export function SettingsPage() {
               onChange={(e) => {
                 const f = e.target.files?.[0]
                 e.target.value = ''
-                if (f) void importLibraryFile(f, modeRef.current, getState(), dispatch)
+                if (!f) return
+                if (modeRef.current === 'restore') setPendingRestore(f)
+                else void importLibraryFile(f, 'merge', getState(), dispatch)
+              }}
+            />
+            <ConfirmDialog
+              open={pendingRestore !== null}
+              onOpenChange={(open) => {
+                if (!open) setPendingRestore(null)
+              }}
+              title="从备份恢复？"
+              description={`将替换当前书库（共 ${getState().books.length} 本），此操作不可撤销。`}
+              confirmLabel="恢复"
+              destructive
+              onConfirm={() => {
+                const f = pendingRestore
+                if (f) void importLibraryFile(f, 'restore', getState(), dispatch)
               }}
             />
           </div>

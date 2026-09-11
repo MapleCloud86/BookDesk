@@ -2,7 +2,6 @@ import type {
   AgentDriver,
   AskOptions,
   DriverReply,
-  StewardAction,
   StewardContext,
   StewardSuggestion,
   ToolCall,
@@ -149,15 +148,29 @@ export function bridgeUrl(): string {
   }
 }
 
-export async function checkDshHealth(): Promise<{ ok: boolean; version?: string; error?: string }> {
+export interface BridgeHealth {
+  ok: boolean
+  version?: string
+  /** 桥的前后端契约版本（1=旧 /ask；2=/api/prompt + SSE + 工具回执）。undefined = 旧进程 */
+  api?: number
+  error?: string
+}
+
+export async function checkDshHealth(): Promise<BridgeHealth> {
   try {
     const res = await fetch(`${bridgeUrl()}/health`)
     const data = await res.json()
-    return { ok: !!data.ok, version: data.version, error: undefined }
+    return { ok: !!data.ok, version: data.version, api: typeof data.api === 'number' ? data.api : undefined, error: undefined }
   } catch (e) {
     return { ok: false, error: String(e) }
   }
 }
+
+/**
+ * 前端需要的最低桥版本。
+ * 2 = /api/prompt + SSE + 工具回执（M2）；3 = 常驻会话 + /api/usage（M3/M4）
+ */
+export const REQUIRED_BRIDGE_API = 3
 
 /* ---------------- mock 驱动（离线也能演示工具循环） ---------------- */
 
@@ -317,69 +330,108 @@ const mockDriver: AgentDriver = {
   },
 }
 
+/* ---------------- 新路径（M2）：只发用户消息，工具走 MCP ---------------- */
+
+/** 桥回传的用量 → 书案的 TokenUsage（真实值，取自 DSH 会话日志） */
+export interface RemoteReply {
+  /** 本轮是否正常结束（false 时看 error） */
+  completed: boolean
+  error: string
+  modelMs: number
+}
+
+/**
+ * 把一轮用户消息交给桥上的**常驻会话**（M3）。
+ * 会话由 sessionId 标识：同一个 id 的第二轮续在同一个 agent 上，因此模型有跨轮记忆。
+ * 助手消息 / 工具调用 / 用量都不从这里返回 —— 它们随 SSE 的 session.event 实时到达
+ * （见 modules/chat/session/dsh-events.ts 的映射）。本函数只等这一轮结束。
+ */
+export async function sendPrompt(sessionId: string, prompt: string): Promise<RemoteReply> {
+  const res = await fetch(`${bridgeUrl()}/api/prompt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, prompt }),
+  })
+  const data = await res.json().catch(() => null)
+  if (res.status === 404) {
+    // 旧进程没有 /api/prompt：给出可操作的提示，而不是让它显示成一句 not found
+    throw new Error('本地桥是旧版本（没有 /api/prompt 路由）：请在运行桥的终端按 Ctrl-C 后重新 `npm run agent`')
+  }
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || `桥请求失败（HTTP ${res.status}）。请确认已运行：npm run agent`)
+  }
+  return {
+    completed: data.completed !== false,
+    error: String(data.error ?? ''),
+    modelMs: Number(data.modelMs ?? 0),
+  }
+}
+
+export interface SessionUsage {
+  /** 每次调用累计（未缓存输入 / 输出 / 缓存读 / 缓存写） */
+  totals: TokenUsage | null
+  /** 上下文占用与分解：ContextMeter 与用量芯片的「上下文 · …」行都用它 */
+  context: TokenUsage | null
+  /** DSH 生成的会话标题（首个提示词触发，可能晚于本轮到达） */
+  title: string | null
+}
+
+/**
+ * 读某个会话的用量与上下文分解。
+ * 这些数只存在于 DSH 的投影缓存里（事件流里只有每次调用的 token 数），
+ * M3 起按 sessionId 精确取文件，不再按 mtime 猜。
+ */
+export async function fetchUsage(sessionId: string): Promise<SessionUsage | null> {
+  try {
+    const res = await fetch(`${bridgeUrl()}/api/usage?sessionId=${encodeURIComponent(sessionId)}`)
+    const data = await res.json().catch(() => null)
+    if (!res.ok || !data?.ok || !data.usage) return null
+    const u = data.usage
+    const context: TokenUsage = {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      total: 0,
+      systemTokens: u.breakdown?.systemTokens,
+      toolsTokens: u.breakdown?.toolsTokens,
+      messageTokens: u.breakdown?.messageTokens,
+      contextWindow: u.context?.contextWindow,
+      pressureTokens: u.context?.pressureTokens,
+    }
+    const hasContext = context.contextWindow != null || context.systemTokens != null
+    return {
+      totals: u.totals
+        ? {
+            input: Number(u.totals.uncachedInputTokens ?? 0),
+            output: Number(u.totals.outputTokens ?? 0),
+            cacheRead: Number(u.totals.cacheReadTokens ?? 0),
+            cacheWrite: Number(u.totals.cacheWriteTokens ?? 0),
+            total:
+              Number(u.totals.uncachedInputTokens ?? 0) +
+              Number(u.totals.cacheReadTokens ?? 0) +
+              Number(u.totals.outputTokens ?? 0),
+          }
+        : null,
+      context: hasContext ? context : null,
+      title: typeof u.title === 'string' && u.title ? u.title : null,
+    }
+  } catch {
+    return null
+  }
+}
+
 /* ---------------- DSH 驱动 ---------------- */
 
+/**
+ * DeepSeek Harness：一轮对话由 M3 的常驻会话承担（sendPrompt + SSE 事件流），
+ * 不经过驱动注册表的 ask() —— 因此这里只留描述符（驱动芯片与健康探测仍需要它）。
+ */
 const dshDriver: AgentDriver = {
   id: 'dsh',
   name: 'DeepSeek Harness',
   kind: 'dsh',
   ready: false,
-  async ask(prompt: string, options: AskOptions): Promise<DriverReply> {
-    const res = await fetch(`${bridgeUrl()}/ask`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        prompt,
-        context: options.ctx,
-        tools: options.tools.map((t) => ({ name: t.name, description: t.description, params: t.params })),
-        observations: options.observations,
-        step: options.step,
-        transcript: options.transcript.slice(-20),
-      }),
-    })
-    const data = await res.json().catch(() => null)
-    if (!res.ok || !data?.ok) {
-      throw new Error(data?.error || `桥请求失败（HTTP ${res.status}）。请确认已运行：npm run agent`)
-    }
-    const usage: TokenUsage | null = data.usage?.totals
-      ? {
-          input: Number(data.usage.totals.uncachedInputTokens ?? 0),
-          output: Number(data.usage.totals.outputTokens ?? 0),
-          cacheRead: Number(data.usage.totals.cacheReadTokens ?? 0),
-          cacheWrite: Number(data.usage.totals.cacheWriteTokens ?? 0),
-          total:
-            Number(data.usage.totals.uncachedInputTokens ?? 0) +
-            Number(data.usage.totals.cacheReadTokens ?? 0) +
-            Number(data.usage.totals.outputTokens ?? 0),
-          systemTokens: data.usage.breakdown?.systemTokens,
-          toolsTokens: data.usage.breakdown?.toolsTokens,
-          messageTokens: data.usage.breakdown?.messageTokens,
-          contextWindow: data.usage.context?.contextWindow,
-          pressureTokens: data.usage.context?.pressureTokens,
-        }
-      : null
-    const toolCalls: ToolCall[] = Array.isArray(data.toolCalls)
-      ? data.toolCalls
-          .filter((c: { name?: string }) => typeof c?.name === 'string')
-          .map((c: { name: string; args?: Record<string, unknown> }) => ({
-            id: sid('call'),
-            name: c.name,
-            args: c.args ?? {},
-          }))
-      : []
-    const suggestions: StewardSuggestion[] = Array.isArray(data.suggestions)
-      ? data.suggestions.map(
-          (s: { kind: string; title: string; description?: string; payload: StewardAction }) => ({
-            id: sid('dsh'),
-            kind: s.kind as StewardSuggestion['kind'],
-            title: s.title,
-            description: s.description ?? '',
-            payload: s.payload,
-          }),
-        )
-      : []
-    return { message: data.message ?? '', suggestions, toolCalls, usage }
-  },
 }
 
 const registry = new Map<string, AgentDriver>([

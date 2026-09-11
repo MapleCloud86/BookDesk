@@ -3,10 +3,10 @@ import type { AgentDataPort } from './ports'
 import type { LibraryAction } from '@/modules/library'
 import { applyStewardAction } from './apply'
 import { loadTrust, mustConfirm, shouldAutoApply } from './trust'
-import { buildContext, buildFieldCtx, type ContextExtra } from './context'
+import { buildContext, buildToolEnv, type ContextExtra } from './context'
 import { runTool, toolSpecs } from './tools'
 import { getDriver } from './drivers'
-import type { StewardAction, StewardSuggestion, ToolCall, ToolResult, TurnMessage } from './types'
+import type { StewardAction, StewardSuggestion, ToolCall, ToolResult } from './types'
 
 /* ============================================================
    Agent 循环（书案侧）
@@ -50,10 +50,10 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
   const { driverId, prompt, state, contextExtra, emit } = options
   const driver = getDriver(driverId)
   if (!driver) throw new Error(`未知驱动：${driverId}`)
+  if (!driver.ask) throw new Error(`驱动 ${driverId} 不走本地循环（它由常驻会话承担）`)
 
   const trust = loadTrust()
   const specs = toolSpecs()
-  const loop: TurnMessage[] = []
   const toolResults: ToolResult[] = []
   const suggestions: StewardSuggestion[] = []
   const limit = options.stepLimit ?? MAX_STEPS
@@ -62,12 +62,11 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
 
   while (step < limit) {
     step += 1
-    const ctx = buildContext(state, { ...contextExtra, transcript: loop })
+    const ctx = buildContext(state, contextExtra)
     const askStartedAt = Date.now()
     const reply = await driver.ask(prompt, {
       ctx,
       tools: specs,
-      transcript: loop,
       observations: toolResults.map((r) => ({
         name: r.name,
         args: '',
@@ -93,7 +92,6 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
           usage: reply.usage ?? null,
         },
       })
-      loop.push({ role: 'assistant', text: reply.message })
     }
 
     for (const s of reply.suggestions ?? []) suggestions.push(s)
@@ -102,12 +100,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
     if (calls.length === 0) break
 
     // 执行只读工具（书案本地）
-    const env = {
-      state,
-      fieldCtx: buildFieldCtx(state),
-      events: contextExtra.events,
-      ui: buildContext(state, contextExtra).ui,
-    }
+    const env = buildToolEnv(state, contextExtra.events, contextExtra.section, contextExtra.view)
     for (const call of calls) {
       const toolStartedAt = Date.now()
       emit({
@@ -130,7 +123,6 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
           content: result.content.slice(0, 4000),
         },
       })
-      loop.push({ role: 'tool', text: `${call.name} →\n${result.content}` })
     }
   }
 

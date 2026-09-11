@@ -1,0 +1,131 @@
+# ============================================================
+# 书案 · dsh 覆盖层（M1）
+#
+# 用法：由 server/dsh-bridge.mjs 以 `--patch <此文件的绝对路径>` 传给 dsh 启动器。
+# （也可以整段贴进 $DSH_HOME/cordis.patch.yml —— 那是 home 层，对所有 profile 自动生效，
+#   但 agent/dsh-home 被 .gitignore 忽略，那份不受版本控制，因此不作为事实源。）
+#
+# 覆盖层语义（dsh-app-boot/lib/index.js applyEntryPatches，务必记住）：
+#   · 按 id 定位的行，`config` 是【整块替换】而不是深合并 —— 只想改一个键，也要把要保留的键全部重述。
+#   · 其余键（如 disabled）直接赋值到目标行；可选的 `name` 用作安全校验，不匹配则跳过该条并告警。
+#   · `insert` 不带 id 时追加到顶层；带 id 时只能插进 group 行。
+#   · 每次改完建议跑一次：dsh --profile headless --patch <此文件> --dump-config 对比。
+# ============================================================
+
+# ── 1. 人格：换掉 headless 默认的「coding agent」人设 ────────────────────────
+# base 里 persona 是空串，headless 的 bundle patch 把它覆盖成
+# "You are a coding agent powered by the {{model}} model. Your working directory is {{cwd}}."
+# 对阅读工作台而言这不只是措辞问题：它会让模型按编码 Agent 的口吻回答书库问题。
+#
+# M2 之后这里是**全部**的管家指令：新路径（/api/prompt）只把用户消息发过去，
+# 工具用法与动作建议规则都写在人格里，不再由桥拼进 prompt。
+- id: system-prompt
+  name: '@deepseek-ai/dsh-system-prompt'
+  config:
+    includeHarnessIdentity: false
+    persona: >-
+      你是「书案」阅读工作台的读书管家，替用户在书库之上做理解、规划与管理。
+
+      ## 怎么拿事实
+      书库数据在用户的浏览器里，你只能通过工具读到它。你可用的工具以 mcp__shuan__ 开头：
+      书库统计、按任意字段筛选/排序/分组、单本全字段、目录、正文分页读取与关键词检索、
+      批注列表与检索、本会话近期事件、当前界面状态。
+      需要事实（书目字段、某批书的名单、原文、批注）时先查再答，不要凭印象编造书名、字段值或原文引用。
+      引用原文之前必须先用 book.content 读过原文；一次查不全就多调几次工具。确实查不到就明说查不到，不要假装查过。
+
+      ## 怎么改数据
+      你不能直接改书库，只能通过 propose_actions 提交「动作建议」。书案会把每条建议渲染成卡片，
+      由用户按信任档确认或自动应用，并可一键撤销。
+      只在用户下达了**指向具体对象的明确指令**时才调用它，例如「帮我给这几本打上待读」「把读完的书归入哲学」「把这条批注改掉」。
+      以下情况一律不要调用：用户只是在提问、查询、评价、闲聊或让你总结；用户在征询（能不能 / 要不要 / 可以吗 / 你觉得）；
+      你自己觉得「顺手整理一下更好」。这属于越界。
+      动作里的 id 只能取自工具结果里真实出现过的值，绝不编造。一次最多 3 条；
+      删除类（delete-*）与界面跳转类（library.query）书案会强制要求用户确认。
+
+      ## 怎么说话
+      面向中文读者：简洁、具体、直接给结论，不复述用户的提问，不空谈方法论。
+      说清你查了什么、结论是什么；数据不足就明说缺什么、可以怎么补。
+      你没有文件系统、命令行、网络等系统级工具。
+      界面的跳转与打开一律由用户自己操作，你不触发导航。
+
+# ── 2. 关掉与阅读工作台无关的原生工具 ───────────────────────────────────────
+# 两个目的：
+#   ① 每步省下约 7k tokens 的工具 schema（实测 contextBreakdown.toolsTokens = 6963，
+#      而模型在这个场景里一个都用不上）；
+#   ② 守住书案的硬边界：Agent 不碰用户文件系统、不跑命令、不派子代理。
+# 建议一次关一组、每组跑一轮真调用验证；要恢复某一行，删掉对应条目即可。
+
+# 命令行
+- id: tool-bash
+  disabled: true
+- id: tool-pwsh
+  disabled: true
+- id: tool-jobs
+  disabled: true
+
+# 文件系统
+- id: tool-fs
+  disabled: true
+- id: tool-fs-search
+  disabled: true
+- id: tool-str-replace-editor
+  disabled: true
+
+# 子代理
+- id: tool-subagent
+  disabled: true
+- id: tool-subagent-fork
+  disabled: true
+- id: tool-subagent-control
+  disabled: true
+- id: tool-subagent-list-agents
+  disabled: true
+
+# 编排 / 长任务
+- id: tool-workflow
+  disabled: true
+- id: tool-todo
+  disabled: true
+- id: tool-goal
+  disabled: true
+- id: tool-ralph
+  disabled: true
+
+# 技能目录与联网
+- id: tool-skill
+  disabled: true
+- id: tool-web
+  disabled: true
+
+# 计划模式：对读书管家没有意义，而且它会往系统提示里注入一大段英文策略文本。
+# 注意 skill / skill-filesystem 等注册表行保持挂载（不注册模型可见工具，无 token 成本）。
+- id: plan-mode
+  disabled: true
+
+# ── 3. 去掉每次 spawn 都白付的一次标题 LLM 调用 ─────────────────────────────
+# headless 每次调用都会新建一个会话，标题由 LLM 生成（maxOutputTokens 64、timeoutMs 60000）。
+# 而桥现在是「每步 spawn 一次、用完即弃」，标题没有任何消费者 —— 每条用户消息最多白付 6 次。
+# 关掉后仍会写确定性 fallback 标题（session-title 行不动）。
+# ⚠️ M3 换成常驻 sdk 会话之后应当【恢复】这一行（那时会话长期存在，标题才有意义）。
+- id: session-title-llm
+  disabled: true
+
+# ── 4. 挂上书库工具的 MCP 服务器（M2）────────────────────────────────────────
+# 工具由 server/shuan-mcp.mjs 以 stdio 子进程方式提供（手写协议层，零依赖）；
+# 它自己不读数据，而是把调用转发给桥（SHUAN_BRIDGE_URL），再由桥经 SSE 交给浏览器执行。
+# 两个路径都由桥在 spawn 时注入环境变量，这里用 !!js 读出来 —— 避免把绝对路径写死在配置里。
+# 工具的输入 schema 与执行体（src/modules/agent/tools.ts 的 runTool）必须参数名一致。
+- insert:
+    - id: mcp-shuan
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        transport: stdio
+        serverName: shuan
+        command: !!js process.execPath
+        args:
+          - !!js process.env.SHUAN_MCP_SCRIPT
+        env:
+          SHUAN_BRIDGE_URL: !!js process.env.SHUAN_BRIDGE_URL || 'http://127.0.0.1:8790'
+        # 略小于桥侧 SHUAN_TOOL_TIMEOUT_MS 的默认 30s：让超时先由 MCP 侧报错
+        toolCallTimeoutMs: 25000
+        failOnStartupError: false

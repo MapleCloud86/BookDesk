@@ -3,6 +3,12 @@
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  /**
+   * 成段说明文字的阅读测度。
+   * 版面本身自适应铺满，但一行超过 ~90 字符就很难读 —— 只给散文限宽，
+   * 卡片 / 表格 / 图示照旧跟着容器走。
+   */
+  --arch-measure: 90ch;
 }
 
 /* ---------- 页头 ---------- */
@@ -59,9 +65,12 @@
 }
 
 .container {
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: clamp(var(--sp-6), 5vw, var(--sp-8)) var(--sp-5) var(--sp-8);
+  /* 自适应宽度：铺满可用空间。
+     此前是 max-width: 1160px + margin: auto 固定居中 —— 2200px 视口下近一半是空白。
+     外层不再限宽，内部网格本来就是 auto-fill（minmax + 1fr）会跟着重排；
+     只有成段说明文字另用 --arch-measure 限宽，免得宽屏上单行太长难读。 */
+  padding: clamp(var(--sp-6), 3vw, var(--sp-8)) clamp(var(--sp-5), 2.5vw, var(--sp-8))
+    var(--sp-8);
 }
 
 /* ---------- Hero ---------- */
@@ -95,6 +104,7 @@
   font-size: var(--text-lg);
   color: var(--text-2);
   margin: 0 0 var(--sp-5);
+  max-width: var(--arch-measure);
 }
 
 .legend {
@@ -371,6 +381,7 @@
   margin: 0 0 var(--sp-4);
   font-size: var(--text-xs);
   color: var(--text-3);
+  max-width: var(--arch-measure);
 }
 
 /* 面板内的数据流不再需要顶部分隔线 */
@@ -453,12 +464,14 @@
   font-size: var(--text-xs);
   color: var(--text-3);
   line-height: 1.6;
+  max-width: var(--arch-measure);
 }
 
 /* ---------- 检查器 ---------- */
 .inspector {
   flex: none;
-  width: 340px;
+  /* 随视口自适应（此前固定 340px）：窄屏 300、宽屏最多 420 */
+  width: clamp(300px, 22vw, 420px);
   position: sticky;
   top: 0;
   border: 1px solid var(--line);
@@ -639,7 +652,7 @@
 }
 
 /* ---------- 响应式 ---------- */
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .layout {
     flex-direction: column;
   }

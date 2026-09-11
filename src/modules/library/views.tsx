@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent } from 'react'
+import { useState, type CSSProperties, type MouseEvent } from 'react'
 import { BookOpen, MoreHorizontal, Star, Trash2 } from 'lucide-react'
 import { useLibraryActions, useLibrarySelector, useSelection, useVisibleBooks } from './store'
 import type { LibraryActions } from './store'
@@ -7,6 +7,7 @@ import { navigate } from '@/platform/router'
 import type { Book } from './types'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
 import { Button } from '@/platform/ui/button'
+import { ConfirmDialog } from '@/platform/ui/confirm-dialog'
 import { Checkbox } from '@/platform/ui/checkbox'
 import {
   DropdownMenu,
@@ -39,7 +40,19 @@ function openBook(id: string, dispatch: LibraryActions['dispatch']) {
 
 function RowMenu({ book }: { book: Book }) {
   const { dispatch } = useLibraryActions()
+  /** 删除走 shadcn Dialog（与删除对话、删除书籍的属性栏入口统一） */
+  const [confirmDelete, setConfirmDelete] = useState(false)
   return (
+    <>
+    <ConfirmDialog
+      open={confirmDelete}
+      onOpenChange={setConfirmDelete}
+      title={`删除《${book.title}》？`}
+      description="书籍与其批注会一并删除，此操作不可撤销。"
+      confirmLabel="删除"
+      destructive
+      onConfirm={() => dispatch({ type: 'delete-books', ids: [book.id] })}
+    />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -64,16 +77,14 @@ function RowMenu({ book }: { book: Book }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
-          onSelect={() => {
-            if (window.confirm(`删除《${book.title}》？`))
-              dispatch({ type: 'delete-books', ids: [book.id] })
-          }}
+          onSelect={() => setConfirmDelete(true)}
         >
           <Trash2 />
           删除
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import {
   Check,
@@ -19,10 +19,15 @@ import { FORMAT_LABEL, type Book } from '@/modules/library'
 import { useSession } from '@/modules/chat/session/store'
 import { applyStewardAction } from '@/modules/agent'
 import { runAgent } from '@/modules/agent'
-import { loadTrust, mustConfirm } from '@/modules/agent'
-import { actionScope, ACTION_SCOPE } from '@/modules/agent'
-import { TOOLS } from '@/modules/agent'
-import { checkDshHealth, getDriver, listDrivers } from '@/modules/agent'
+import { ACTION_SCOPE, TOOLS, loadTrust } from '@/modules/agent'
+import {
+  REQUIRED_BRIDGE_API,
+  checkDshHealth,
+  fetchUsage,
+  getDriver,
+  listDrivers,
+  sendPrompt,
+} from '@/modules/agent'
 import { StewardSettingsDialog } from '@/modules/agent'
 import type { StewardAction, StewardSuggestion, TokenUsage } from '@/modules/agent'
 import { ACTION_LABEL } from '@/modules/agent'
@@ -43,6 +48,9 @@ import {
   resolveMentions,
 } from './mentions'
 import { Trajectory } from './Trajectory'
+import { ContextMeter } from './ContextMeter'
+import { isRunning, noteLocalUserMessage, setRunningSession, subscribeRunning } from './bridge-state'
+import { settleStewardSuggestions, undoStewardBatch, type AutoItem } from './steward-actions'
 import s from '@/app/shell.module.css'
 import cv from './conversation.module.css'
 import { useRenderProbe } from '@/platform/dev-profiler'
@@ -185,14 +193,6 @@ const VIEW_TABS: { id: ViewTab; label: string }[] = [
   { id: 'trajectory', label: '轨迹' },
 ]
 
-interface AutoItem {
-  proposalId?: string
-  kind?: string
-  title: string
-  summary: string
-  inverse: StewardAction | null
-}
-
 /** 流元素：DSH 的 flowItem —— 一次助手回合里的消息 / 工具行 / 卡片按顺序排列 */
 type FlowItem =
   | { kind: 'user'; id: string; text: string }
@@ -268,8 +268,18 @@ export function ConversationPane({
   const lib = useLibraryView()
   const session = useSession()
   const [tab, setTab] = useState<ViewTab>('chat')
-  const [busy, setBusy] = useState(false)
-  const [step, setStep] = useState(0)
+  // 本轮是否运行中来自模块级订阅：它由 BridgeHost 的 session.status 与 send() 驱动，
+  // 因此切页再回来仍是对的
+  const busy = useSyncExternalStore(subscribeRunning, isRunning)
+  /** 步数直接从事件推：最近一条带 step 的事件（切页重挂后也照样对） */
+  const step = useMemo(() => {
+    for (let i = session.events.length - 1; i >= 0; i -= 1) {
+      const value = session.events[i].payload.step
+      if (typeof value === 'number') return value
+    }
+    return 0
+  }, [session.events])
+  const [, setStep] = useState(0)
   const [input, setInput] = useState('')
   const [driverId, setDriverId] = useState('mock')
   const [dshState, setDshState] = useState<'unknown' | 'ok' | 'off'>('unknown')
@@ -346,6 +356,10 @@ export function ConversationPane({
   const [usageOpen, setUsageOpen] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const autoSwitched = useRef(false)
+  /** 旧版本桥只提醒一次（探测每 20s 一次） */
+  const staleWarned = useRef(false)
+  /** 会话级上下文读数（来自 /api/usage 的投影），供 ContextMeter 与用量芯片用 */
+  const [contextUsage, setContextUsage] = useState<TokenUsage | null>(null)
   const driver = getDriver(driverId)
   const drivers = listDrivers()
   const ready = (id: string) => (id === 'mock' ? true : id === 'dsh' ? dshState === 'ok' : false)
@@ -358,8 +372,17 @@ export function ConversationPane({
     const probe = async () => {
       const h = await checkDshHealth()
       if (!alive) return
-      setDshState(h.ok ? 'ok' : 'off')
-      if (h.ok && !autoSwitched.current) {
+      // 桥可达 ≠ 可用：旧进程没有 /api/prompt 与 SSE，直接说清楚该怎么修
+      const stale = h.ok && (h.api ?? 0) < REQUIRED_BRIDGE_API
+      if (stale && !staleWarned.current) {
+        staleWarned.current = true
+        toast.warning('本地桥是旧版本，需要重启', {
+          description: '在运行桥的终端按 Ctrl-C，再执行 npm run agent（已改为自动重启，之后不用再手动重启）',
+          duration: 12000,
+        })
+      }
+      setDshState(h.ok && !stale ? 'ok' : 'off')
+      if (h.ok && !stale && !autoSwitched.current) {
         autoSwitched.current = true
         setDriverId('dsh')
       }
@@ -476,65 +499,10 @@ export function ConversationPane({
     [lib.state.annotations],
   )
 
-  const undoBatch = (items: { inverse: StewardAction | null }[]) => {
-    let undone = 0
-    for (const it of [...items].reverse()) {
-      if (!it.inverse) continue
-      const r = applyStewardAction(lib.getState(), lib.dispatch, it.inverse)
-      if (r.changed) undone += 1
-    }
-    session.append('batch.undone', { count: undone })
-    if (undone > 0) toast.success(`已撤销 ${undone} 项`)
-    else toast('这一批没有可撤销的动作（删除类不可撤销）')
-  }
+  // 这两个动作链路已抽到 steward-actions（桥的工具处理器也用它，不再依赖本页挂载）
+  const undoBatch = (items: { inverse: StewardAction | null }[]) => undoStewardBatch({ lib, session }, items)
+  const settleSuggestions = (sugs: StewardSuggestion[]) => settleStewardSuggestions({ lib, session }, sugs)
 
-  /** 建议 → 事件 + 按信任档落地（自动应用 / 待确认） */
-  const settleSuggestions = (sugs: StewardSuggestion[]) => {
-    const cfg = loadTrust()
-    const autoItems: AutoItem[] = []
-    /** 只读动作（打开书 / 执行筛选）不改数据，任何档位下都直接执行 */
-    let autoBudget = cfg.maxAutoPerTurn
-
-    for (const sug of sugs) {
-      const action = sug.payload
-      const destructive = mustConfirm(action)
-      const scope = actionScope(action)
-      const canAuto =
-        scope === 'read' ||
-        (!destructive && cfg.mode === 'auto' && cfg.autoScopes.includes('write') && autoBudget > 0)
-      const auto = scope === 'read' ? true : canAuto
-      if (scope !== 'read' && auto) autoBudget -= 1
-      session.append('proposal.create', {
-        proposalId: sug.id,
-        kind: sug.kind,
-        title: sug.title,
-        description: sug.description,
-        action,
-        status: 'pending',
-        destructive,
-      })
-      if (!auto) continue
-      const applied = applyStewardAction(lib.getState(), lib.dispatch, action)
-      session.updateProposal(sug.id, 'applied', applied.summary)
-      if (applied.changed) {
-        autoItems.push({
-          proposalId: sug.id,
-          kind: action.kind,
-          title: ACTION_LABEL[action.kind] ?? action.kind,
-          summary: applied.summary,
-          inverse: applied.inverse,
-        })
-      }
-    }
-
-    if (autoItems.length > 0) {
-      session.append('batch.applied', { items: autoItems, count: autoItems.length })
-      toast.success(`已自动应用 ${autoItems.length} 项`, {
-        description: autoItems.map((a) => a.summary).join('；').slice(0, 120),
-        action: { label: '撤销', onClick: () => undoBatch(autoItems) },
-      })
-    }
-  }
 
   const send = async (raw: string) => {
     const text = raw.trim()
@@ -546,9 +514,10 @@ export function ConversationPane({
         .filter((m) => m.book)
         .map((m) => ({ id: m.book!.id, title: m.book!.title })),
     })
+    // DSH 会回显这条消息；记一笔，收到回显时不再重复建行（见 bridge-state 的配对）
+    noteLocalUserMessage()
     setInput('')
-    setBusy(true)
-    setStep(0)
+    setRunningSession(session.currentId())
     const mentionPrefix = mentioned.length
       ? `[提及书籍：${mentioned
           .map((m) => (m.book ? `${m.book.id}《${m.book.title}》` : `《${m.title}》(未找到)`))
@@ -558,6 +527,18 @@ export function ConversationPane({
     // 需要某本书时由用户 @ 提及（显式意图）或让 Agent 用工具去查。
     const prompt = `${mentionPrefix}${text}`
     try {
+      // M3：常驻会话。只发用户消息 + 会话 id；助手消息、工具调用、用量
+      // 都由 DSH 的事件流经 SSE 回来（见 session/dsh-events.ts 的映射），
+      // 这里只等这一轮结束。
+      if (driver.kind === 'dsh') {
+        // append 会懒建会话并同步 ref，所以紧接着问 id 一定拿得到
+        const sessionId = session.currentId()
+        if (!sessionId) throw new Error('无法确定会话 id')
+        const reply = await sendPrompt(sessionId, prompt)
+        if (!reply.completed && reply.error) session.append('error', { message: reply.error })
+        void refreshUsage(sessionId)
+        return
+      }
       const result = await runAgent({
         driverId: driver.id,
         prompt,
@@ -567,7 +548,6 @@ export function ConversationPane({
           section,
           view: lib.state.view,
           events: session.events,
-          transcript: [],
         },
         emit: (ev) => {
           if (ev.type === 'tool.call') {
@@ -605,7 +585,7 @@ export function ConversationPane({
     } catch (err) {
       session.append('error', { message: String(err) })
     } finally {
-      setBusy(false)
+      setRunningSession(null)
     }
   }
 
@@ -634,6 +614,39 @@ export function ConversationPane({
       action: applied.inverse ? { label: '撤销', onClick: () => undoBatch([{ inverse: applied.inverse }]) } : undefined,
     })
   }
+
+  /* ---------------- 桥的下行通道 ----------------
+     一条 SSE 连接承担：工具调用（本页执行后回执）+ DSH 会话事件 + 会话状态。
+     M3 起 tool.call / tool.result 由 DSH 的事件流带来，这里**不再自己写事件**，
+     否则同一行会出现两遍。 */
+  /**
+   * 会话引用：refreshUsage 必须保持稳定身份。
+   * 它曾经依赖整个 session 对象，而回填标题会改 sessions → session 身份变化 →
+   * effect 重跑 → 再刷新 → 无限循环地打 /api/usage（实测几百次）。
+   */
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  /** 已经用 DSH 标题命名过的会话：只回填一次，之后用户改名不再被覆盖 */
+  const titledSessions = useRef(new Set<string>())
+
+  /** 本轮结束后刷新会话级用量与上下文分解（它们在 DSH 的投影里，不在事件里） */
+  const refreshUsage = useCallback(async (sessionId: string) => {
+    const usage = await fetchUsage(sessionId)
+    if (!usage) return
+    setContextUsage(usage.context)
+    // DSH 生成的标题（首个提示词触发，可能晚于本轮）：只回填一次
+    if (usage.title && !titledSessions.current.has(sessionId)) {
+      titledSessions.current.add(sessionId)
+      sessionRef.current.renameSession(sessionId, usage.title)
+    }
+  }, [])
+
+  // 切会话：取回该会话的上下文读数（callId→工具名 的配对状态由 BridgeHost 清理）
+  useEffect(() => {
+    setContextUsage(null)
+    const id = session.activeId
+    if (id) void refreshUsage(id)
+  }, [session.activeId, refreshUsage])
 
   /** 事件流 → 流元素（tool.call 与紧随的 tool.result 合并成一行） */
   const flow = useMemo<FlowItem[]>(() => {
@@ -721,8 +734,27 @@ export function ConversationPane({
           break
       }
     }
+    // 事件里的 usage 只有每次调用的 token 数；上下文分解（系统/工具/消息 + 窗口）
+    // 只存在于 DSH 的投影里，因此把它并到「最后一条助手消息」上——
+    // 这样用量芯片的「上下文 · 系统/工具/消息」「上下文窗口」几行照旧有数。
+    // 只并入这五个字段，绝不覆盖事件里更精确的 token 计数。
+    if (contextUsage) {
+      for (let i = items.length - 1; i >= 0; i -= 1) {
+        const item = items[i]
+        if (item.kind !== 'assistant') continue
+        item.usage = {
+          ...(item.usage ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }),
+          systemTokens: contextUsage.systemTokens,
+          toolsTokens: contextUsage.toolsTokens,
+          messageTokens: contextUsage.messageTokens,
+          contextWindow: contextUsage.contextWindow,
+          pressureTokens: contextUsage.pressureTokens,
+        }
+        break
+      }
+    }
     return items
-  }, [session.events])
+  }, [session.events, contextUsage])
 
   const batches = session.events.filter((e) => e.type === 'batch.applied')
 
@@ -1209,11 +1241,8 @@ export function ConversationPane({
                       </button>
                     )}
                   </span>
-                  {variant === 'full' && (
-                    <button className={cn(cv.action, cv.actionLabel)} onClick={() => session.startDraft()}>
-                      新会话
-                    </button>
-                  )}
+                  {/* 上下文占用环：发送按钮左侧（对齐 DSH 的 ContextMeter） */}
+                  <ContextMeter events={session.events} context={contextUsage} />
                   <button
                     className={cv.send}
                     disabled={!input.trim() || busy || !connected}

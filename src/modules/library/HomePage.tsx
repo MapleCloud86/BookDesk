@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useRef } from 'react'
+import { lazy, memo, Suspense, useRef, useState } from 'react'
 import { Database, Download, Merge, TriangleAlert, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { selectVisible } from './selectors'
@@ -22,7 +22,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/platform/ui/dropdown-menu'
-import { buildBackup, parseBackup } from './backup'
+import { buildBackup } from './backup'
+import { importLibraryFile } from './backupActions'
+import { ConfirmDialog } from '@/platform/ui/confirm-dialog'
 import { IconBook, IconMoon, IconSun } from '@/platform/ui/icons'
 import s from './HomePage.module.css'
 import { useRenderProbe } from '@/platform/dev-profiler'
@@ -56,6 +58,8 @@ export function HomePage() {
   const [theme, toggleTheme] = useTheme()
   const fileRef = useRef<HTMLInputElement>(null)
   const modeRef = useRef<'restore' | 'merge'>('restore')
+  /** 待确认的恢复备份文件：非空即弹出二次确认 */
+  const [pendingRestore, setPendingRestore] = useState<File | null>(null)
 
   const exportBackup = () => {
     const live = getState()
@@ -83,29 +87,19 @@ export function HomePage() {
     })
   }
 
-  const handleBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  /**
+   * 备份导入：统一走 backupActions.importLibraryFile（此前这里重复实现了一份）。
+   * restore 会替换整个书库，所以先收下文件、等用户在对话框里确认再解析执行。
+   */
+  const handleBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const parsed = parseBackup(await file.text())
-    if (!parsed.ok) {
-      toast.error('导入失败', { description: parsed.error })
+    if (modeRef.current === 'restore') {
+      setPendingRestore(file)
       return
     }
-    if (modeRef.current === 'restore') {
-      if (!window.confirm(`从备份恢复将替换当前书库（共 ${getState().books.length} 本），继续？`)) return
-      dispatch({ type: 'hydrate', snapshot: parsed.snapshot })
-      toast.success('已恢复备份', { description: `${parsed.snapshot.books.length} 本书已载入` })
-    } else {
-      const known = new Set(getState().books.map((b) => b.id))
-      const added = parsed.snapshot.books.filter((b) => !known.has(b.id))
-      dispatch({
-        type: 'merge-snapshot',
-        books: parsed.snapshot.books,
-        categories: parsed.snapshot.categories,
-      })
-      toast.success('合并完成', { description: `新增 ${added.length} 本` })
-    }
+    void importLibraryFile(file, 'merge', getState(), dispatch)
   }
 
   return (
@@ -241,6 +235,21 @@ export function HomePage() {
 
       {/* 常驻挂载：开关由 ImportDialog 自己订阅，首页不因此重渲染 */}
       <ImportDialog />
+
+      <ConfirmDialog
+        open={pendingRestore !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRestore(null)
+        }}
+        title="从备份恢复？"
+        description={`将替换当前书库（共 ${getState().books.length} 本），此操作不可撤销。`}
+        confirmLabel="恢复"
+        destructive
+        onConfirm={() => {
+          const file = pendingRestore
+          if (file) void importLibraryFile(file, 'restore', getState(), dispatch)
+        }}
+      />
     </div>
   )
 }

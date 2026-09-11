@@ -32,9 +32,10 @@ export type { ToolEnv } from './tools'
 export { applyStewardAction } from './apply'
 export { loadTrust, saveTrust, shouldAutoApply, mustConfirm } from './trust'
 export type { TrustConfig, TrustMode } from './trust'
-export { buildContext, buildFieldCtx } from './context'
+export { buildContext, buildFieldCtx, buildUiState, buildToolEnv } from './context'
 export type { ContextExtra } from './context'
-export { getDriver, listDrivers, checkDshHealth } from './drivers'
+export { getDriver, listDrivers, checkDshHealth, bridgeUrl, sendPrompt, fetchUsage, REQUIRED_BRIDGE_API } from './drivers'
+export type { RemoteReply, BridgeHealth, SessionUsage } from './drivers'
 export { StewardSettingsDialog, StewardSettingsForm, TrustSettings } from './StewardSettings'
 
 export { ACTION_SCOPE, ACTION_LABEL, actionScope } from './types'
@@ -45,7 +46,6 @@ export type {
   ToolCall,
   ToolResult,
   ToolSpec,
-  TurnMessage,
   StewardContext,
   BookMeta,
   NoteMeta,

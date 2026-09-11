@@ -10,6 +10,7 @@ import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './par
 import { formatBytes } from './books'
 import type { Book } from './types'
 import { Button } from '@/platform/ui/button'
+import { ConfirmDialog } from '@/platform/ui/confirm-dialog'
 import {
   Select,
   SelectContent,
@@ -23,6 +24,31 @@ import { useRenderProbe } from '@/platform/dev-profiler'
 /* ============================================================
    右侧：书籍属性（单本）/ 批量操作（多选）· shadcn 风格
    ============================================================ */
+
+/**
+ * 删除确认：把「点删除 → 确认 → dispatch」这段复用给单本与多本两个视图。
+ * 走 shadcn Dialog（ConfirmDialog），不再是系统弹窗 —— 与删除对话统一。
+ */
+function useDeleteBooks() {
+  const { dispatch } = useLibraryActions()
+  const [pending, setPending] = useState<{ ids: string[]; label: string } | null>(null)
+  const dialog = (
+    <ConfirmDialog
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open) setPending(null)
+      }}
+      title={`删除${pending?.label ?? ''}？`}
+      description="书籍与其批注会一并删除，此操作不可撤销。"
+      confirmLabel="删除"
+      destructive
+      onConfirm={() => {
+        if (pending) dispatch({ type: 'delete-books', ids: pending.ids })
+      }}
+    />
+  )
+  return { requestDelete: setPending, dialog }
+}
 
 function Field({ label, value }: { label: string; value?: string | number }) {
   if (value === undefined || value === null || value === '') return null
@@ -68,9 +94,11 @@ function TagEditor({ book }: { book: Book }) {
 
 function Single({ book }: { book: Book }) {
   const { dispatch } = useLibraryActions()
+  const { requestDelete, dialog: deleteDialog } = useDeleteBooks()
   const categories = useLibrarySelector((s) => s.categories)
   return (
     <div className={s.single}>
+    {deleteDialog}
       <div className={s.hero}>
         <Cover book={book} size="hero" />
         <div className={s.heroMain}>
@@ -99,9 +127,7 @@ function Single({ book }: { book: Book }) {
         </Button>
         <Button
           variant="outline"
-          onClick={() => {
-            if (window.confirm(`删除《${book.title}》？`)) dispatch({ type: 'delete-books', ids: [book.id] })
-          }}
+          onClick={() => requestDelete({ ids: [book.id], label: `《${book.title}》` })}
           className="text-destructive hover:text-destructive"
         >
           <Trash2 className="size-4" />
@@ -165,6 +191,7 @@ function Single({ book }: { book: Book }) {
 
 function Batch({ books }: { books: Book[] }) {
   const { dispatch } = useLibraryActions()
+  const { requestDelete, dialog: deleteDialog } = useDeleteBooks()
   const categories = useLibrarySelector((s) => s.categories)
   const [tag, setTag] = useState('')
   const [cat, setCat] = useState('')
@@ -174,6 +201,7 @@ function Batch({ books }: { books: Book[] }) {
 
   return (
     <div className={s.batch}>
+    {deleteDialog}
       <div className={s.batchHead}>
         <span>已选 {books.length} 本</span>
         <Button variant="ghost" size="icon" className="size-7" onClick={() => dispatch({ type: 'clear-selection' })}>
@@ -240,10 +268,9 @@ function Batch({ books }: { books: Book[] }) {
         <Button
           variant="outline"
           className="flex-1 text-destructive hover:text-destructive"
-          onClick={() => {
-            if (window.confirm(`删除选中的 ${books.length} 本书？`))
-              dispatch({ type: 'delete-books', ids: books.map((b) => b.id) })
-          }}
+          onClick={() =>
+            requestDelete({ ids: books.map((b) => b.id), label: `选中的 ${books.length} 本书` })
+          }
         >
           <Trash2 className="size-4" />
           删除

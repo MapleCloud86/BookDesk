@@ -8,3 +8,4 @@ npm-debug.log*
 /.dsh-home/
 /agent/
 /.verify/
+scripts/.tmp-*

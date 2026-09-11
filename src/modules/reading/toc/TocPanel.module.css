@@ -69,6 +69,16 @@
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
+/* 原书目录里指向不存在文件的条目：置灰，点击无效 */
+.itemMissing {
+  color: var(--text-3);
+  opacity: 0.55;
+  cursor: default;
+}
+.itemMissing:hover {
+  background: none;
+  color: var(--text-3);
+}
 
 .label {
   display: block;

@@ -16,18 +16,19 @@
  *   SHUAN_BRIDGE_PORT   端口（默认 8790）
  *   SHUAN_DSH_HOME      独立 DSH 运行目录（默认 <项目>/agent/dsh-home）
  *   SHUAN_DSH_BIN       dsh bin.js 路径（默认自动探测 npx 缓存）
- *   SHUAN_DSH_STUB=1    内置示例响应，不调模型（联调用）
+ *   SHUAN_DSH_STUB=1    不调模型、不起 dsh，但按真实事件形状跑完一轮（含一次真实工具调用）
  *   DEEPSEEK_API_KEY    也可由外层环境提供（不持久化）；优先用配置的独立 key
  */
 import http from 'node:http'
 import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { createDshRuntime } from './dsh-runtime.mjs'
 
 const PORT = Number(process.env.SHUAN_BRIDGE_PORT || 8790)
 const STUB = !!process.env.SHUAN_DSH_STUB
-const ASK_TIMEOUT = Number(process.env.SHUAN_ASK_TIMEOUT || 180_000)
 const ENV_KEY = process.env.DEEPSEEK_API_KEY || ''
 
 function defaultHome() {
@@ -53,21 +54,25 @@ function findBin() {
 }
 
 const BIN = findBin()
-const KIND = [
-  'tag-books',
-  'untag-books',
-  'set-category',
-  'set-categories',
-  'create-category',
-  'set-rating',
-  'set-progress',
-  'add-note',
-  'update-note',
-  'delete-note',
-  'delete-books',
-  'library.query',
-]
-
+/**
+ * 书案的 dsh 覆盖层：换人格 + 关掉与阅读工作台无关的原生工具。
+ * 必须传绝对路径 —— 子进程的 cwd 是 DSH_HOME，相对路径会解析错。
+ */
+const PATCH_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shuan.patch.yml')
+/**
+ * MCP 服务器脚本：由 dsh 的 mcp-client 按 patch 里的配置以子进程方式拉起，
+ * 把书库工具暴露成模型可原生调用的工具（见 server/shuan-mcp.mjs）。
+ */
+const MCP_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shuan-mcp.mjs')
+/**
+ * 前后端契约版本。加路由/改协议时 +1：
+ * 2 = /api/prompt + SSE 下行 + /tool-call + /api/tool-result（M2：工具走 MCP）
+ * 3 = /api/prompt 走常驻 sdk 会话 + /api/usage（M3/M4：多轮记忆）
+ * 前端拿 /health 的 api 与自己的期望比对，旧进程会得到「请重启桥」而不是莫名的 404。
+ */
+const API_VERSION = 3
+/** 单次工具调用的等待上限（浏览器执行 + 回执） */
+const TOOL_TIMEOUT_MS = Number(process.env.SHUAN_TOOL_TIMEOUT_MS || 30_000)
 /* ---------- 独立配置 ---------- */
 
 const DEFAULT_MODEL = 'deepseek-v4-flash'
@@ -93,129 +98,18 @@ function writeSettings(home, cfg) {
   fs.writeFileSync(path.join(home, 'settings.yaml'), yaml, { mode: 0o600 })
 }
 
-/* ---------- 任务拼装 ---------- */
-
-const ACTION_DOC = `- tag-books / untag-books: {"kind":"tag-books","bookIds":["..."],"tags":["待读"]}
-- set-category: {"kind":"set-category","bookIds":["..."],"categoryId":"分类 id"}
-- create-category: {"kind":"create-category","name":"分类名","bookIds":["..."]}
-- set-rating: {"kind":"set-rating","bookIds":["..."],"rating":4}
-- set-progress: {"kind":"set-progress","bookIds":["..."],"progress":0.5}
-- add-note: {"kind":"add-note","bookId":"...","quote":"原文摘录","note":"我的笔记","color":"accent|gold|structural"}
-- update-note: {"kind":"update-note","noteId":"ann-...","note":"新内容"}
-- delete-note: {"kind":"delete-note","noteId":"ann-..."}  ← 删除类
-- delete-books: {"kind":"delete-books","bookIds":["..."]}  ← 删除类，风险最高
-- library.query: {"kind":"library.query","search":"关键词","filters":[{"field":"rating","op":"gte","value":4}],"join":"and","sort":[{"field":"addedAt","dir":"desc"}],"groupBy":"category"}`
-
-function lineForTool(t) {
-  return `- ${t.name}(${Object.keys(t.params || {}).join(', ')})：${t.description}${t.example ? ` 例：${t.example}` : ''}`
-}
-
-function buildTask(body) {
-  const prompt = String(body.prompt ?? '')
-  const ctx = body.context ?? {}
-  const tools = Array.isArray(body.tools) ? body.tools : []
-  const observations = Array.isArray(body.observations) ? body.observations : []
-  const transcript = Array.isArray(body.transcript) ? body.transcript : []
-  const step = Number(body.step || 1)
-
-  const books = (ctx.books ?? [])
-    .map(
-      (b) =>
-        `${b.id}｜${b.title}｜${b.author}｜分类:${b.categoryName}｜${b.format}｜标签:${(b.tags || []).join('/') || '无'}｜` +
-        `${b.rating ? `${b.rating}星` : ''}｜` +
-        `${b.progress >= 1 ? '读完' : b.progress > 0 ? `在读${Math.round(b.progress * 100)}%` : '未读'}｜` +
-        `${b.publishedYear ? `${b.publishedYear}年` : ''}｜${b.publisher || ''}｜${b.noteCount ? `批注${b.noteCount}` : ''}｜` +
-        `${b.wordCount ? `${b.wordCount}字` : ''}${b.hasContent ? '/有正文' : '/无正文'}`,
-    )
-    .join('\n')
-
-  const notes = (ctx.notes ?? [])
-    .map((n) => `${n.id}｜《${n.bookTitle}》｜${n.quote}${n.note ? `｜笔记：${n.note}` : ''}`)
-    .join('\n')
-
-  const categories = (ctx.categories ?? []).map((c) => `${c.id}｜${c.name}`).join('\n')
-  const stats = JSON.stringify(ctx.stats ?? {}, null, 0)
-  const ui = JSON.stringify(ctx.ui ?? {}, null, 0)
-
-  const history = transcript
-    .map((m) => `${m.role === 'user' ? '用户' : m.role === 'assistant' ? '你' : m.role === 'tool' ? '工具' : '系统'}：${String(m.text).slice(0, 1200)}`)
-    .join('\n')
-  const obs = observations
-    .map((o) => `[${o.name}]${o.ok ? '' : '(失败)'}\n${String(o.content).slice(0, 3000)}`)
-    .join('\n\n')
-
-  return `你是「书案」阅读工作台的读书管家，替用户在书库之上做理解、规划与管理。
-
-## 你的能力
-1. **工具**：你可以要求调用下面的只读工具去查书库（书库数据在书案的浏览器里，只有通过工具才能读到）。需要事实时先用工具，不要凭空猜。
-2. **动作**：你可以输出结构化动作让书案执行（默认会自动应用，删除类动作会请用户确认），执行结果会回到你这里。
-3. 你看不到正文全文，但可以用 book.content 按块分页读取或用 grep 搜索——需要引用原文时请先读。
-
-## 可用工具
-${tools.map(lineForTool).join('\n') || '（本轮没有可用工具）'}
-
-## 书库元数据（全字段：id｜书名｜作者｜分类｜格式｜标签｜评分｜进度｜出版年｜出版社｜批注数｜字数）
-${books || '（书库为空）'}
-
-## 批注（id｜书｜原文摘录｜我的笔记）
-${notes || '（暂无批注）'}
-
-## 分类
-${categories || '（无）'}
-
-## 统计
-${stats}
-
-## 当前界面状态
-${ui}
-
-## 之前的对话
-${history || '（无）'}
-
-## 你已经查到的信息（本轮工具结果）
-${obs || '（本轮还没调用工具）'}
-
-## 本轮用户消息
-${prompt}
-
-## 输出格式
-只输出一个 JSON 对象，不要任何多余文字或 markdown 围栏：
-{"message":"给用户的简短中文回复","toolCalls":[{"name":"工具名","args":{...}}],"suggestions":[{"kind":"...","title":"动作标题","description":"一句话说明","payload":{...}}]}
-
-- 想先查数据 → 填 toolCalls（可以为空数组），message 写「我去查一下…」这类短句，suggestions 留空；
-- 已经查完 / 不需要查 → toolCalls 留空，用 message 给结论，suggestions 放动作；
-- 动作 payload 形如：
-${ACTION_DOC}
-- 这是第 ${step} 步。
-
-## 规则
-1. id 只能取自上面给出的集合，绝不编造；书 id、批注 id、分类 id 都要对得上。
-2. **只在用户明确要求某个动作时才给 suggestions**。判据如下（必须同时满足才允许给动作）：
-   - 用户用了明确的祈使表达：如「帮我建/加/打上/改成/删掉/整理成/标记为」，或「把 X 归到 Y」这类指向具体对象的指令；
-   - 动作对象能直接对应用户提到的书 / 批注 / 分类。
-   以下情况**一律不要给动作**（suggestions 为空数组，正常回答即可）：
-   - 用户只是在提问、查询、评价、闲聊、让你解释或总结；
-   - 用户说的是「能不能 / 要不要 / 可以吗 / 你觉得」这类征询；
-   - 你自己觉得「顺手整理一下更好」但没有被要求——这属于越界，绝对不要做。
-3. 一次最多 3 条建议；删除类（delete-*）与界面跳转类（library.query）必须让用户确认。
-4. 需要事实（某本书的字段、某批书的名单、正文内容、批注）时**先用工具**，不要把猜测当结论。
-5. 只有**明确意图**时给动作；意图不明确就先问一句（message 里问，suggestions 留空）。"""`
-}
-
 /* ---------- 用量：从 DSH 会话日志读取 ---------- */
 
 /** 找本次调用之后写入的会话文件（headless 每次调用新建一个会话） */
-function readUsage(home, since) {
-  const dir = path.join(home, 'storages', 'session_projcache', 'sessions')
+/** 投影缓存目录：一份会话日志对应一个 JSON，文件名就是 sessionId */
+function projCacheDir(home) {
+  return path.join(home, 'storages', 'session_projcache', 'sessions')
+}
+
+/** 解析一份投影缓存；拿不到任何有用行时返回 null */
+function parseUsageFile(file) {
   try {
-    const files = fs
-      .readdirSync(dir)
-      .map((f) => path.join(dir, f))
-      .map((f) => ({ f, m: fs.statSync(f).mtimeMs }))
-      .filter((x) => x.m >= since - 1500)
-      .sort((a, b) => b.m - a.m)
-    if (files.length === 0) return null
-    const raw = JSON.parse(fs.readFileSync(files[0].f, 'utf8'))
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
     const rows = raw?.record?.rows ?? {}
     const totals = rows.tokenUsage?.val?.totals ?? null
     const last = rows.tokenUsage?.val?.last?.buckets ?? null
@@ -239,121 +133,80 @@ function readUsage(home, since) {
             pressureTokens: pressure.pressureTokens ?? 0,
           }
         : null,
-      sessionFile: path.basename(files[0].f),
+      title: rows.title?.val ?? null,
+      sessionFile: path.basename(file),
     }
   } catch {
     return null
   }
 }
 
-/* ---------- 真实调用 ---------- */
+/**
+ * 按 sessionId 精确读用量 —— M3 之后会话是常驻的，sessionId 由书案给出，
+ * 因此不再需要「按 mtime 猜哪个文件是本次调用」那种脆弱做法。
+ */
+function readUsageForSession(home, sessionId) {
+  return parseUsageFile(path.join(projCacheDir(home), `${sessionId}.json`))
+}
 
-function runDsh(task, home, apiKey) {
-  return new Promise((resolve) => {
-    const env = {
-      ...process.env,
-      DSH_HOME: home,
-      ...(apiKey ? { DEEPSEEK_API_KEY: apiKey } : {}),
-    }
-    const child = spawn(process.execPath, [BIN, '--profile', 'headless', task], { env, cwd: home })
-    let out = ''
-    let err = ''
-    let settled = false
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true
-        child.kill('SIGKILL')
-        resolve({ ok: false, error: 'dsh 调用超时', raw: out + err })
-      }
-    }, ASK_TIMEOUT)
-    child.stdout.on('data', (d) => (out += String(d)))
-    child.stderr.on('data', (d) => (err += String(d)))
-    child.on('error', (e) => {
-      if (!settled) {
-        settled = true
-        clearTimeout(timer)
-        resolve({ ok: false, error: `无法启动 dsh：${e.message}`, raw: '' })
-      }
-    })
-    child.on('close', (code) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      // dsh：reasoning 走 stderr，最终回答走 stdout —— 优先解析 stdout
-      const parsed = extractJson(out) || extractJson(out + '\n' + err)
-      if (!parsed) {
-        resolve({ ok: false, error: `dsh 退出码 ${code}：无法解析出 JSON`, raw: (out + err).slice(-800) })
-        return
-      }
-      resolve({ ok: true, parsed })
-    })
+/* ---------- stub：不调模型，但把事件链路真跑一遍 ---------- */
+
+let stubSeq = 0
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * STUB 模式（SHUAN_DSH_STUB=1）：不启动 dsh、不花 API 额度，
+ * 但按 M3 的真实事件形状把一轮跑完——包括一次真实的工具调用
+ * （工具仍然由浏览器执行，因此这实际上是一条端到端的冒烟链路）。
+ */
+async function stubTurn(sessionId, prompt) {
+  const say = (type, data) => {
+    stubSeq += 1
+    broadcast('session.event', { sessionId, event: { type, seq: stubSeq, time: Date.now(), data } })
+  }
+  broadcast('session.status', { sessionId, status: 'running' })
+  say('user/message', { content: [{ type: 'text', text: prompt }] })
+  await sleep(120)
+  say('assistant/message', {
+    turn: 1,
+    step: 1,
+    message: { content: [{ type: 'text', text: '（stub）我先查一下书库。' }] },
+    usage: { inputTokens: 120, outputTokens: 14, cacheReadTokens: 0, totalTokens: 134 },
   })
-}
-
-function extractJson(text) {
-  const i = text.indexOf('{')
-  const j = text.lastIndexOf('}')
-  if (i < 0 || j <= i) return null
-  try {
-    return JSON.parse(text.slice(i, j + 1))
-  } catch {
-    return null
-  }
-}
-
-function normalize(parsed) {
-  const message = typeof parsed?.message === 'string' ? parsed.message.slice(0, 900) : ''
-  const toolCalls = Array.isArray(parsed?.toolCalls)
-    ? parsed.toolCalls
-        .filter((c) => c && typeof c.name === 'string')
-        .map((c) => ({ name: c.name, args: c.args && typeof c.args === 'object' ? c.args : {} }))
-        .slice(0, 4)
-    : []
-  const raw = Array.isArray(parsed?.suggestions) ? parsed.suggestions : []
-  const suggestions = raw
-    .filter((s) => s && KIND.includes(s.kind) && s.payload && typeof s.title === 'string')
-    .map((s) => ({
-      kind: s.kind,
-      title: String(s.title).slice(0, 120),
-      description: typeof s.description === 'string' ? s.description.slice(0, 300) : '',
-      payload: s.payload,
-    }))
-    .slice(0, 3)
-  return { ok: true, message, suggestions, toolCalls }
-}
-
-/* ---------- stub ---------- */
-
-function stubReply(prompt, ctx, body = {}) {
-  const step = Number(body.step || 1)
-  // 第一步：按意图要求调用工具，演示工具循环
-  if (step === 1 && /统计|多少本|缺|检查|批注|总结/.test(prompt)) {
-    const call = /批注|笔记/.test(prompt)
-      ? { name: 'notes.list', args: { limit: 10 } }
-      : /总结/.test(prompt)
-        ? { name: 'book.content', args: { id: (ctx?.books ?? [])[0]?.id, limit: 6 } }
-        : { name: 'library.stats', args: {} }
-    return { message: '（stub）我先查一下书库。', toolCalls: [call], suggestions: [] }
-  }
-  const philosophy = (ctx?.books ?? []).filter(
-    (b) => b.tags?.some((t) => t.includes('哲学')) || (b.categoryName || '').includes('哲学'),
-  )
-  const suggestions = []
-  const untagged = philosophy.filter((b) => !(b.tags?.length > 0))
-  if (untagged.length > 0) {
-    suggestions.push({
-      kind: 'tag-books',
-      title: '给哲学类书目补标签（stub）',
-      description: `${untagged.length} 本还没有标签`,
-      payload: { kind: 'tag-books', bookIds: untagged.map((b) => b.id), tags: ['哲学'] },
-    })
-  }
-  return {
-    message: '（stub 桥响应，未调用真实模型）已按规则生成建议。',
-    suggestions,
-    toolCalls: [],
-    usage: { totals: { uncachedInputTokens: 1234, outputTokens: 56, cacheReadTokens: 0, cacheWriteTokens: 0 }, breakdown: null, context: null },
-  }
+  const callId = `stub-${Date.now()}`
+  say('tool/call', { turn: 1, step: 1, callId, name: 'library.stats', arguments: '{}' })
+  const result = await askBrowserTool('library.stats', {})
+  say('tool/result', {
+    turn: 1,
+    step: 1,
+    message: {
+      source: { kind: 'tool', callId },
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: callId,
+          content: [{ type: 'text', text: result.ok ? result.content : String(result.error ?? '') }],
+        },
+      ],
+    },
+    ...(result.ok ? {} : { error: { name: 'StubToolError', code: 'STUB' } }),
+  })
+  await sleep(120)
+  say('assistant/message', {
+    turn: 1,
+    step: 2,
+    message: {
+      content: [
+        {
+          type: 'text',
+          text: `（stub 桥响应，未调用模型）工具结果已取到：\n${String(result.content ?? result.error ?? '').slice(0, 300)}`,
+        },
+      ],
+    },
+    usage: { inputTokens: 210, outputTokens: 64, cacheReadTokens: 0, totalTokens: 274 },
+  })
+  say('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  broadcast('session.status', { sessionId, status: 'idle' })
 }
 
 /* ---------- HTTP ---------- */
@@ -379,6 +232,94 @@ function send(res, code, data) {
     'Access-Control-Allow-Headers': 'Content-Type',
   })
   res.end(JSON.stringify(data))
+}
+
+/* ---------- 浏览器下行通道（SSE）与工具回执 ---------- */
+
+/** 已连接的浏览器页面（通常只有一个；用 Set 是为了容忍多标签页） */
+const sseClients = new Set()
+let sseSeq = 0
+
+function broadcast(event, data) {
+  sseSeq += 1
+  const frame = `id: ${sseSeq}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+  for (const client of sseClients) {
+    try {
+      client.write(frame)
+    } catch {
+      sseClients.delete(client)
+    }
+  }
+}
+
+/** 在途的工具调用：callId → resolve */
+const pendingTools = new Map()
+let toolSeq = 0
+
+/* ---------- 常驻 SDK 运行时（M3） ---------- */
+
+let runtime = null
+
+/**
+ * 懒启动常驻运行时：一个 `dsh --profile sdk` 子进程服务所有会话，
+ * 同一个 sessionId 的第二轮续在同一个 agent 上（这就是多轮记忆）。
+ */
+function getRuntime() {
+  if (runtime) return runtime
+  const home = resolveHome()
+  const cfg = loadConfig(home)
+  runtime = createDshRuntime({
+    bin: BIN,
+    patchFile: fs.existsSync(PATCH_FILE) ? PATCH_FILE : '',
+    home,
+    apiKey: cfg.apiKey || ENV_KEY,
+    // 与会话 header、AGENTS.md 发现链、沙箱 workspaceRoot 一致（见迁移计划 §6.5）
+    cwd: home,
+    provider: cfg.provider || 'deepseek-official',
+    model: cfg.model || DEFAULT_MODEL,
+    reasoningEffort: 'high',
+    // 这两个必须由桥传进去：它们是覆盖层里 !!js 读取的值，
+    // 桥自身的环境里并没有（原先从 process.env 读 → 空串 → initialize 卡死）
+    bridgeUrl: `http://127.0.0.1:${PORT}`,
+    mcpScript: fs.existsSync(MCP_SCRIPT) ? MCP_SCRIPT : '',
+    log: (m) => console.log(`[shuan-bridge] ${m}`),
+  })
+  runtime.on('event', ({ sessionId, event }) => broadcast('session.event', { sessionId, event }))
+  runtime.on('status', ({ sessionId, status }) => broadcast('session.status', { sessionId, status }))
+  runtime.on('exit', ({ code, signal }) =>
+    broadcast('bridge.error', {
+      message: `dsh sdk 运行时退出（code=${code}${signal ? `, ${signal}` : ''}）；下次提问会自动重启`,
+    }),
+  )
+  return runtime
+}
+
+/**
+ * 把一个工具调用交给浏览器执行并等回执。
+ * 数据在 IndexedDB 里，只有页面能执行，所以这里必须等真实浏览器 ——
+ * 页面没连上或超时就返回可读失败，让模型自己纠正，而不是把整轮搞崩。
+ */
+function askBrowserTool(name, args, timeoutMs = TOOL_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    if (sseClients.size === 0) {
+      resolve({ ok: false, error: '书案页面未连接：没有已打开的书案标签页，无法读取书库' })
+      return
+    }
+    toolSeq += 1
+    const callId = `t-${Date.now()}-${toolSeq}`
+    const timer = setTimeout(() => {
+      pendingTools.delete(callId)
+      resolve({ ok: false, error: `工具调用超时（${timeoutMs}ms）：浏览器未在时限内回执` })
+    }, timeoutMs)
+    pendingTools.set(callId, {
+      resolve: (result) => {
+        clearTimeout(timer)
+        resolve(result)
+      },
+    })
+    console.log(`[shuan-bridge] tool→browser: ${name} (${callId})`)
+    broadcast('tool.request', { callId, name, args, timeoutMs })
+  })
 }
 
 function version() {
@@ -411,6 +352,10 @@ const server = http.createServer(async (req, res) => {
       model: cfg.model || DEFAULT_MODEL,
       provider: cfg.provider || 'deepseek-official',
       keySet: !!apiKey,
+      // 前后端契约版本：前端据此判断「桥是不是旧进程」（旧进程没有 /api/prompt 与 SSE）
+      api: API_VERSION,
+      // 覆盖层接线状态：改完 yml 忘了重启桥时，这里能一眼看出来
+      patch: { path: PATCH_FILE, present: fs.existsSync(PATCH_FILE) },
       reason: !BIN ? '未找到 dsh' : !apiKey ? '尚未配置独立 API Key' : '',
     })
   }
@@ -448,35 +393,103 @@ const server = http.createServer(async (req, res) => {
     })
   }
 
-  if (url.pathname === '/ask' && req.method === 'POST') {
+  /* ---------- 浏览器下行通道：工具调用请求由此推送 ---------- */
+  if (url.pathname === '/api/stream') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    })
+    res.write(': shuan-bridge stream\n\n')
+    sseClients.add(res)
+    console.log(`[shuan-bridge] 浏览器已连接 SSE（当前 ${sseClients.size} 个）`)
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(': ping\n\n')
+      } catch {
+        /* 连接已断，close 会清理 */
+      }
+    }, 15_000)
+    req.on('close', () => {
+      clearInterval(keepAlive)
+      sseClients.delete(res)
+      console.log(`[shuan-bridge] 浏览器断开 SSE（剩 ${sseClients.size} 个）`)
+    })
+    return
+  }
+
+  /* ---------- 浏览器回执工具结果 ---------- */
+  if (url.pathname === '/api/tool-result' && req.method === 'POST') {
     const body = await readBody(req)
+    const callId = String(body.callId ?? '')
+    const pending = pendingTools.get(callId)
+    if (!pending) return send(res, 404, { ok: false, error: '未知或已超时的 callId' })
+    pendingTools.delete(callId)
+    pending.resolve({
+      ok: body.ok !== false,
+      content: String(body.content ?? ''),
+      error: body.error ? String(body.error) : '',
+    })
+    return send(res, 200, { ok: true })
+  }
+
+  /* ---------- MCP 子进程转发的工具调用 ---------- */
+  if (url.pathname === '/tool-call' && req.method === 'POST') {
+    const body = await readBody(req)
+    const name = String(body.name ?? '')
+    if (!name) return send(res, 400, { ok: false, error: '缺少工具名' })
+    const result = await askBrowserTool(name, body.args ?? {})
+    return send(res, 200, result)
+  }
+
+  /* ---------- 主路径（M3）：常驻会话，一轮只提交一次，事件实时下发 ---------- */
+  if (url.pathname === '/api/prompt' && req.method === 'POST') {
+    const body = await readBody(req)
+    const sessionId = String(body.sessionId ?? '').trim()
+    const prompt = String(body.prompt ?? '').trim()
     const home = resolveHome()
     const cfg = loadConfig(home)
     const apiKey = cfg.apiKey || ENV_KEY
-    if (STUB) {
-      const stub = stubReply(body.prompt ?? '', body.context ?? {}, body)
-      return send(res, 200, { ...normalize(stub), usage: stub.usage ?? null })
-    }
+    if (!sessionId) return send(res, 400, { ok: false, error: '缺少 sessionId' })
+    if (!prompt) return send(res, 400, { ok: false, error: '空提示' })
     if (!BIN) return send(res, 500, { ok: false, error: '未找到 dsh（设置 SHUAN_DSH_BIN 或先安装 @deepseek-ai/dsh）' })
     if (!apiKey) {
       return send(res, 400, { ok: false, error: '尚未配置独立 API Key：请在「读书管家 → 设置」里填写，或 POST /config 注入' })
     }
     fs.mkdirSync(home, { recursive: true })
-    const task = buildTask(body)
     const startedAt = Date.now()
-    const r = await runDsh(task, home, apiKey)
-    if (!r.ok) return send(res, 502, { ok: false, error: r.error, raw: r.raw })
-    const out = normalize(r.parsed)
-    // DSH 会把 tokenUsage / 上下文分解写进会话日志，这里读出来一并回传
-    let usage = readUsage(home, startedAt)
-    for (let i = 0; i < 3 && !usage; i += 1) {
-      await new Promise((r2) => setTimeout(r2, 120))
-      usage = readUsage(home, startedAt)
+    console.log(`[shuan-bridge] prompt: session=${sessionId} <${prompt.length} 字符>${STUB ? ' (stub)' : ''}`)
+    if (STUB) {
+      await stubTurn(sessionId, prompt)
+      return send(res, 200, { ok: true, completed: true, error: '', modelMs: Date.now() - startedAt })
     }
-    return send(res, 200, { ...out, usage, modelMs: Date.now() - startedAt })
+    try {
+      const turn = await getRuntime().prompt(sessionId, prompt)
+      return send(res, 200, {
+        ok: true,
+        completed: turn.ok,
+        // 本轮失败（模型报错 / 超时）时说明原因；事件流里已能看到 error 与 turn/end
+        error: turn.ok ? '' : String(turn.error ?? '本轮未正常结束'),
+        modelMs: Date.now() - startedAt,
+      })
+    } catch (error) {
+      return send(res, 502, { ok: false, error: String(error?.message ?? error) })
+    }
   }
 
-  return send(res, 404, { ok: false, error: 'not found' })
+  /* ---------- 会话级用量与上下文分解（读 DSH 投影缓存，按 sessionId 精确取） ---------- */
+  if (url.pathname === '/api/usage') {
+    const sessionId = String(url.searchParams.get('sessionId') ?? '').trim()
+    if (!sessionId) return send(res, 400, { ok: false, error: '缺少 sessionId' })
+    const usage = readUsageForSession(resolveHome(), sessionId)
+    return send(res, 200, { ok: true, usage })
+  }
+
+  return send(res, 404, {
+    ok: false,
+    error: `not found: ${req.method} ${url.pathname}（桥当前 API 版本 ${API_VERSION}；若前端在打 /api/prompt 而这里返回 404，说明桥是旧进程，重启 npm run agent）`,
+  })
 })
 
 const home0 = resolveHome()
@@ -485,8 +498,35 @@ if (!STUB) {
   fs.mkdirSync(home0, { recursive: true })
   writeSettings(home0, cfg0) // 启动时同步 settings（模型/推理档位）
 }
+// 端口占用是最常见的启动失败：说清楚原因与处置，别让它只留一段堆栈
+// （配合 `node --watch` 时进程不会退出、只停在「等待文件变化」，更容易被误读成挂死）
+server.on('error', (error) => {
+  if (error?.code === 'EADDRINUSE') {
+    console.error(`[shuan-bridge] 端口 ${PORT} 已被占用：多半是上一个桥进程还在跑。先停掉它再启动：`)
+    console.error(`[shuan-bridge]   lsof -nP -iTCP:${PORT} -sTCP:LISTEN -t | xargs kill`)
+  } else {
+    console.error('[shuan-bridge] 启动失败：', error)
+  }
+  process.exit(1)
+})
+
+// 桥退出（含 --watch 重启）时收掉常驻运行时，避免留下孤儿进程
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    void runtime?.stop().finally(() => process.exit(0))
+  })
+}
+
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[shuan-bridge] DeepSeek Harness 桥已就绪 http://127.0.0.1:${PORT}`)
+  console.log(`[shuan-bridge] DeepSeek Harness 桥已就绪 http://127.0.0.1:${PORT}（API v${API_VERSION}）`)
   console.log(`[shuan-bridge] 独立 DSH_HOME=${home0} | stub=${STUB} | keySet=${!!(cfg0.apiKey || ENV_KEY)}`)
   console.log(`[shuan-bridge] dsh bin=${BIN || '(未找到，设置 SHUAN_DSH_BIN)'}`)
+  console.log(
+    `[shuan-bridge] 覆盖层 patch=${PATCH_FILE} ${fs.existsSync(PATCH_FILE) ? '已接线' : '⚠️ 未找到，本轮不会传 --patch'}`,
+  )
+  // 一眼判断「改完桥代码要不要手动重启」：之前只能靠猜
+  const watching = process.execArgv.includes('--watch') || process.execArgv.some((a) => a.startsWith('--watch-'))
+  console.log(
+    `[shuan-bridge] 自动重启=${watching ? '开（改本文件会自动加载）' : '关（改完桥代码需手动重启；用 npm run agent 启动即为开）'}`,
+  )
 })

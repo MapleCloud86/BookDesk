@@ -42,7 +42,13 @@ export interface ImportOutcome {
   added?: number
 }
 
-/** mode=restore 覆盖；mode=merge 仅补入新条目 */
+/**
+ * mode=restore 覆盖；mode=merge 仅补入新条目。
+ *
+ * **二次确认由调用方负责**（restore 会替换整个书库）：这里不弹任何 UI ——
+ * 它是个数据动作，不是界面；早先在这里 `window.confirm`，导致每个调用方
+ * 都被迫接受系统弹窗。
+ */
 export async function importLibraryFile(
   file: File,
   mode: 'restore' | 'merge',
@@ -55,9 +61,6 @@ export async function importLibraryFile(
     return { ok: false, error: parsed.error }
   }
   if (mode === 'restore') {
-    if (!window.confirm(`从备份恢复将替换当前书库（共 ${state.books.length} 本），继续？`)) {
-      return { ok: false, error: '已取消' }
-    }
     dispatch({ type: 'hydrate', snapshot: parsed.snapshot })
     toast.success('已恢复备份', { description: `${parsed.snapshot.books.length} 本书已载入` })
     return { ok: true, added: parsed.snapshot.books.length }

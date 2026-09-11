@@ -1,7 +1,8 @@
-import type { AgentDataPort } from './ports'
+import type { AgentDataPort, AgentUiState } from './ports'
 import { FIELDS, type FieldContext } from '@/modules/library'
 import { describeRule, describeSort } from '@/modules/library'
 import type { AgentEvent } from './ports'
+import type { ToolEnv } from './tools'
 import type { BookMeta, NoteMeta, StewardContext } from './types'
 
 /* ============================================================
@@ -14,36 +15,47 @@ export interface ContextExtra {
   section: string
   view: string
   events: AgentEvent[]
-  transcript: { role: 'user' | 'assistant' | 'tool' | 'system'; text: string }[]
   maxBooks?: number
-}
-
-const EVENT_TEXT_LIMIT = 160
-
-function eventLine(e: AgentEvent): string {
-  const clip = (s: unknown, n = EVENT_TEXT_LIMIT) => String(s ?? '').replace(/\s+/g, ' ').slice(0, n)
-  switch (e.type) {
-    case 'user.message':
-      return `用户：${clip(e.payload.text)}`
-    case 'assistant.message':
-      return `你：${clip(e.payload.text)}`
-    case 'proposal.create':
-      return `建议[${clip(e.payload.status, 20)}]：${clip(e.payload.title)}`
-    case 'proposal.resolve':
-      return `确认结果：${clip(e.payload.summary ?? e.payload.status)}`
-    case 'tool.call':
-      return `工具调用：${clip(e.payload.name, 40)} ${clip(JSON.stringify(e.payload.args ?? {}), 80)}`
-    case 'tool.result':
-      return `工具结果：${clip(e.payload.summary)}`
-    case 'error':
-      return `错误：${clip(e.payload.message)}`
-    default:
-      return `${e.type}`
-  }
 }
 
 export function buildFieldCtx(state: AgentDataPort): FieldContext {
   return { categories: state.categories, annotations: state.annotations }
+}
+
+/** 当前界面状态（给 ui.state 工具与模型看）：查询条件转成人话 */
+export function buildUiState(state: AgentDataPort, extra: { section: string; view: string }): AgentUiState {
+  const ctx = buildFieldCtx(state)
+  return {
+    section: extra.section,
+    view: extra.view,
+    selectedBookIds: state.selectedIds,
+    query: {
+      search: state.search,
+      filters: state.filters.map((f) => describeRule(f, ctx)),
+      join: state.filterJoin,
+      sort: state.sort.map(describeSort),
+      groupBy: state.groupBy,
+    },
+  }
+}
+
+/**
+ * 只读工具的执行环境。
+ * M2 之后工具由浏览器侧执行（桥经 SSE 下发调用），所以这个构造被
+ * 「本地 mock 循环」与「chat 的工具端」共用，保证两边看到同一个数据面。
+ */
+export function buildToolEnv(
+  state: AgentDataPort,
+  events: AgentEvent[],
+  section: string,
+  view: string,
+): ToolEnv {
+  return {
+    state,
+    fieldCtx: buildFieldCtx(state),
+    events,
+    ui: buildUiState(state, { section, view }),
+  }
 }
 
 export function buildContext(state: AgentDataPort, extra: ContextExtra): StewardContext {
@@ -113,22 +125,7 @@ export function buildContext(state: AgentDataPort, extra: ContextExtra): Steward
       byCategory,
       byFormat,
     },
-    ui: {
-      section: extra.section,
-      view: extra.view,
-      selectedBookIds: state.selectedIds,
-      query: {
-        search: state.search,
-        filters: state.filters.map((f) => describeRule(f, ctx)),
-        join: state.filterJoin,
-        sort: state.sort.map(describeSort),
-        groupBy: state.groupBy,
-      },
-    },
-    transcript: extra.events.slice(-14).map((e) => ({
-      role: e.type === 'user.message' ? 'user' : e.type.startsWith('tool') ? 'tool' : 'assistant',
-      text: eventLine(e),
-    })),
+    ui: buildUiState(state, extra),
   }
 }
 

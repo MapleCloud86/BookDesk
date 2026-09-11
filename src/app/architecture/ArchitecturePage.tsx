@@ -402,7 +402,7 @@ export function ArchitecturePage() {
                     selectedId={selectedId}
                     onSelect={setSelectedId}
                   />
-                  <Connector label="POST /ask（prompt · context · tools · observations · transcript）→ dsh headless → message · toolCalls · suggestions · tokenUsage" />
+                  <Connector label="POST /api/prompt（仅用户消息）→ 常驻会话（dsh --profile sdk）→ 工具经 MCP 原生调用 · 事件沿 SSE 回流（session.event）· 用量按 sessionId 从投影缓存读" />
                   <Layer
                     title="内核层"
                     en="Kernel"
@@ -425,7 +425,7 @@ export function ArchitecturePage() {
                 <div key="modules" role="tabpanel" className={`${s.panel} anim-view`}>
                   <p className={s.panelHint}>
                     模块化的主维度是**业务实体**，不是技术分层：每个模块拥有自己的实体与状态，对外只暴露一个端口
-                    （index.ts），跨模块必须走端口。下面 6 条规则由 <code>scripts/check-boundaries.mjs</code> 在
+                    （index.ts），跨模块必须走端口。下面 {MODULE_RULES.length} 条规则由 <code>scripts/check-boundaries.mjs</code> 在
                     <code>npm run build</code> 里强制校验——违规即构建失败，地图不会偷偷过期。
                   </p>
                   <div className={s.moduleRules}>

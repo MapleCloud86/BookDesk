@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BookRef } from './BookRef'
+import { BookMention, BookRef } from './BookRef'
 import s from './markdown.module.css'
 
 /* ============================================================
@@ -21,12 +21,16 @@ const INLINE_RE = new RegExp(
     '(~~[^~]+~~)', // 6 删除线
     '(!?\\[[^\\]]*\\]\\([^)\\s]+\\))', // 7 链接/图片
     '(https?://[^\\s<>()]+)', // 8 自动链接
-    '(@《[^》\n]{1,80}》)', // 9 书籍实体，如 @《书名》
+    '(@《[^》\n]{1,80}》)', // 9 书籍实体（显式提及），如 @《书名》
+    '(《[^》\n]{1,80}》)', // 10 书籍实体（模型自然写出的书名），命中书库才成卡片
   ].join('|'),
   'g',
 )
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+/** 书籍实体的呈现：card = 助手回答里的卡片；full = 表格等窄容器里的紧凑芯片 */
+type BookVariant = 'card' | 'full'
+
+function renderInline(text: string, keyPrefix: string, bookVariant: BookVariant = 'card'): ReactNode[] {
   const out: ReactNode[] = []
   let last = 0
   let m: RegExpExecArray | null
@@ -44,11 +48,11 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
         </code>,
       )
     } else if (token.startsWith('**') || token.startsWith('__')) {
-      out.push(<strong key={key}>{renderInline(token.slice(2, -2), key)}</strong>)
+      out.push(<strong key={key}>{renderInline(token.slice(2, -2), key, bookVariant)}</strong>)
     } else if (token.startsWith('~~')) {
       out.push(<del key={key}>{renderInline(token.slice(2, -2), key)}</del>)
     } else if (token.startsWith('*') || token.startsWith('_')) {
-      out.push(<em key={key}>{renderInline(token.slice(1, -1), key)}</em>)
+      out.push(<em key={key}>{renderInline(token.slice(1, -1), key, bookVariant)}</em>)
     } else if (token.startsWith('![')) {
       out.push(
         <img key={key} className={s.image} src={token.slice(2, token.indexOf(']'))} alt="" />,
@@ -63,7 +67,11 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
         </a>,
       )
     } else if (token.startsWith('@《')) {
+      // 用户/模型显式写的 @《书名》：查不到也给失效样式（是「提及」而非普通引文）
       out.push(<BookRef key={key} title={token.slice(2, -1)} />)
+    } else if (token.startsWith('《')) {
+      // 自然写出的《书名》：命中书库才渲染，否则保持原文
+      out.push(<BookMention key={key} title={token.slice(1, -1)} variant={bookVariant} />)
     } else if (token.startsWith('http')) {
       out.push(
         <a key={key} className={s.link} href={token} target="_blank" rel="noreferrer noopener">
@@ -301,7 +309,7 @@ function renderBlocks(blocks: Block[], keyPrefix: string): ReactNode[] {
               <thead>
                 <tr>
                   {b.head.map((h, hi) => (
-                    <th key={hi}>{renderInline(h, `${key}-h${hi}`)}</th>
+                    <th key={hi}>{renderInline(h, `${key}-h${hi}`, 'full')}</th>
                   ))}
                 </tr>
               </thead>
@@ -309,7 +317,7 @@ function renderBlocks(blocks: Block[], keyPrefix: string): ReactNode[] {
                 {b.rows.map((r, ri) => (
                   <tr key={ri}>
                     {r.map((c, ci) => (
-                      <td key={ci}>{renderInline(c, `${key}-r${ri}c${ci}`)}</td>
+                      <td key={ci}>{renderInline(c, `${key}-r${ri}c${ci}`, 'full')}</td>
                     ))}
                   </tr>
                 ))}
