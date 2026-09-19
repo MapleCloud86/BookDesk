@@ -508,10 +508,13 @@ npm run agent                     # 启动本地桥：http://127.0.0.1:8790（�
 
 **独立运行（推荐）**：书案自带一套与全局 `~/.dsh` 解耦的 DSH 运行时——管家面板右上「⚙」可配置独立的 **DSH 运行目录**（默认 `./agent/dsh-home`）、**模型**与**独立 API Key**（Key 只写入该目录 `_shuan.json`，权限 0600，不存浏览器、不回传）。桥以 `DEEPSEEK_API_KEY` 注入子进程，首次调用会自动在独立目录内就绪 **sdk profile**（常驻会话；`server/shuan.patch.yml` 覆盖层关掉原生工具行、挂上书案的 MCP 服务器）。
 
+会话的**工作目录**与运行目录是两回事，默认在 `~/.shuan/workspace`（家目录下）：DSH 会「从项目根目录到工作目录」逐层找 `AGENTS.md` 注入上下文，工作目录若落在本仓库内，每一轮读书对话都会收到一份《书案 · 开发规范》——白烧上下文，而且它会作为消息混进对话与轨迹。
+
 环境变量（可选）：
 
 - `SHUAN_DSH_BIN`：dsh 的 `bin.js` 路径（默认自动探测 npx 缓存）
 - `SHUAN_DSH_HOME`：独立 DSH 运行目录（默认 `<项目>/agent/dsh-home`；`agent/` 已在 .gitignore）
+- `SHUAN_DSH_WORKSPACE`：会话工作目录（默认 `~/.shuan/workspace`；**故意放在仓库外**，理由见上一段）
 - `DEEPSEEK_API_KEY`：也可由外层环境提供（不持久化；优先使用配置的独立 Key）
 - `SHUAN_DSH_STUB=1`：不调模型，用内置示例响应联调书案侧
 - 浏览器侧可用 `localStorage['shuan.dshUrl']` 覆盖桥地址

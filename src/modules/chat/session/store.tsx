@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { loadKey, saveKey, deleteKey } from '@/platform/storage/kv'
+import { isInjectedContextText } from './dsh-events'
 import type { Session, SessionEvent, SessionEventType } from './types'
 
 /* ============================================================
@@ -103,12 +104,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t)
   }, [ready, sessions])
 
-  // 按需加载事件
+  // 按需加载事件。顺带做一次一次性清理：M3 早期把 DSH 注入的上下文（AGENTS.md /
+  // 运行时上下文）当成了用户消息落库，旧事件没留 source.kind，只能按内容特征认
+  // （判据与来龙去脉见 dsh-events.ts 的「历史遗留」一节）。
   useEffect(() => {
     if (!activeId || eventsBySession[activeId]) return
     void (async () => {
-      const evs = (await loadKey<SessionEvent[]>(eventsKey(activeId))) ?? []
+      const raw = (await loadKey<SessionEvent[]>(eventsKey(activeId))) ?? []
+      const evs = raw.filter(
+        (e) => !(e.type === 'user.message' && isInjectedContextText(String(e.payload.text ?? ''))),
+      )
+      // 这里是新的数组，下面的落库 effect 会把清理结果写回，所以清理只发生一次
       setEventsBySession((prev) => ({ ...prev, [activeId]: evs }))
+      // 会话名取首条 user.message；当年若被注入事件抢到了，用第一条真正属于用户的消息改写
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== activeId || !isInjectedContextText(s.title)) return s
+          const first = evs.find((e) => e.type === 'user.message' && String(e.payload.text ?? '').trim())
+          return { ...s, title: first ? String(first.payload.text).trim().slice(0, 18) : NEW_TITLE }
+        }),
+      )
     })()
   }, [activeId, eventsBySession])
 

@@ -15,6 +15,8 @@
  * 环境：
  *   SHUAN_BRIDGE_PORT   端口（默认 8790）
  *   SHUAN_DSH_HOME      独立 DSH 运行目录（默认 <项目>/agent/dsh-home）
+ *   SHUAN_DSH_WORKSPACE 会话工作目录（默认 ~/.shuan/workspace，**故意在仓库外**，
+ *                       否则 DSH 会顺 .git 找到仓库根的 AGENTS.md 并每轮注入，见 resolveWorkspace）
  *   SHUAN_DSH_BIN       dsh bin.js 路径（默认自动探测 npx 缓存）
  *   SHUAN_DSH_STUB=1    不调模型、不起 dsh，但按真实事件形状跑完一轮（含一次真实工具调用）
  *   DEEPSEEK_API_KEY    也可由外层环境提供（不持久化）；优先用配置的独立 key
@@ -39,6 +41,24 @@ function resolveHome(hint) {
     return path.isAbsolute(hint) ? hint : path.join(process.cwd(), hint)
   }
   return process.env.SHUAN_DSH_HOME || defaultHome()
+}
+
+/**
+ * 会话工作目录（`initialize.cwd`），与 DSH_HOME 分开，**且必须在仓库之外**。
+ *
+ * 为什么不复用 home：DSH 的指令链是「从项目根目录到会话工作目录」的每一层目录
+ * （见 @deepseek-ai/dsh-agent-instructions 的说明），项目根靠 `.git` 向上找。
+ * home 在仓库内时（默认 `<项目>/agent/dsh-home`），这条链会顺 `.git` 走到仓库根，
+ * 把整篇《书案 · 开发规范》AGENTS.md 每一轮都注入读书对话 —— 读书管家因此收到一份
+ * 开发规范，白烧上下文，而且它是以 `user/message` 事件的形式混进书案事件流的。
+ *
+ * 仓库内的任何子目录都不行（`agent/workspace` 也一样）：链找的是 `.git`，不是自己这一层。
+ */
+function defaultWorkspace() {
+  return path.join(os.homedir(), '.shuan', 'workspace')
+}
+function resolveWorkspace() {
+  return process.env.SHUAN_DSH_WORKSPACE || defaultWorkspace()
 }
 
 function findBin() {
@@ -273,8 +293,9 @@ function getRuntime() {
     patchFile: fs.existsSync(PATCH_FILE) ? PATCH_FILE : '',
     home,
     apiKey: cfg.apiKey || ENV_KEY,
-    // 与会话 header、AGENTS.md 发现链、沙箱 workspaceRoot 一致（见迁移计划 §6.5）
-    cwd: home,
+    // 会话工作目录：决定 session header、fs 沙箱根与 DSH 的 AGENTS.md 发现链。
+    // 故意与 home 分开并放在仓库外，理由见 resolveWorkspace()
+    cwd: resolveWorkspace(),
     provider: cfg.provider || 'deepseek-official',
     model: cfg.model || DEFAULT_MODEL,
     reasoningEffort: 'high',
@@ -493,7 +514,17 @@ const server = http.createServer(async (req, res) => {
 })
 
 const home0 = resolveHome()
+const workspace0 = resolveWorkspace()
 const cfg0 = loadConfig(home0)
+// 子进程的 cwd 就是它，缺失会让 spawn 直接失败；权限问题也要说清楚是哪个目录
+try {
+  fs.mkdirSync(workspace0, { recursive: true })
+} catch (error) {
+  console.error(`[shuan-bridge] 无法创建会话 workspace：${workspace0}`)
+  console.error(`[shuan-bridge] ${error?.message ?? error}`)
+  console.error('[shuan-bridge] 用 SHUAN_DSH_WORKSPACE 指向一个可写目录（默认 ~/.shuan/workspace）')
+  process.exit(1)
+}
 if (!STUB) {
   fs.mkdirSync(home0, { recursive: true })
   writeSettings(home0, cfg0) // 启动时同步 settings（模型/推理档位）
@@ -520,6 +551,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[shuan-bridge] DeepSeek Harness 桥已就绪 http://127.0.0.1:${PORT}（API v${API_VERSION}）`)
   console.log(`[shuan-bridge] 独立 DSH_HOME=${home0} | stub=${STUB} | keySet=${!!(cfg0.apiKey || ENV_KEY)}`)
+  console.log(`[shuan-bridge] 会话 workspace=${workspace0}`)
   console.log(`[shuan-bridge] dsh bin=${BIN || '(未找到，设置 SHUAN_DSH_BIN)'}`)
   console.log(
     `[shuan-bridge] 覆盖层 patch=${PATCH_FILE} ${fs.existsSync(PATCH_FILE) ? '已接线' : '⚠️ 未找到，本轮不会传 --patch'}`,

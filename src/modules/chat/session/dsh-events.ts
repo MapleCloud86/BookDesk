@@ -9,12 +9,16 @@ import type { SessionEventType } from './types'
    于是轨迹、对话区、用量芯片都不必改动（字段名刻意对齐 FlowItem 的取值）。
 
    字段对照（dsh-session 的事件信封是 {type, seq, time, data}）：
-     user/message      → user.message      回显；与本地先行 append 的那条配对
+     user/message      → user.message      仅 source.kind === 'user'；与本地先行 append 的那条配对
      assistant/message → assistant.message 每个 step 一条（多步时的中间说明也保留）
      tool/call         → tool.call         arguments 是未解析的原始 JSON 字符串
      tool/result       → tool.result       不带工具名，靠 callId 与前一条配对
      turn/end          → error（仅当 reason.kind === 'error'）
    其余事件（turn/start、step/*、assistant/chunk、request/* 等）不入书案事件流。
+    但「同类型不同来源」也要丢：DSH 会把注入的上下文写成 user/message 事件（工作区指令
+    AGENTS.md → source.kind='agent-instructions'；运行时上下文 → source.kind='plugin'），
+    它们不是用户轮次。判据只认 source.kind === 'user'，这也是 DSH 自己的口径
+    （dsh-session 里 `source.kind === 'user' ? 'steering' : 'context'`）。
    ============================================================ */
 
 export interface DshEvent {
@@ -66,8 +70,14 @@ function usageFromEvent(usage: unknown): TokenUsage | null {
 export function mapDshEvent(ev: DshEvent): MappedEvent | null {
   const d = (ev.data ?? {}) as Record<string, any>
   switch (ev.type) {
-    case 'user/message':
+    case 'user/message': {
+      // 只有 source.kind === 'user' 才是用户真的说出口的话。DSH 把「工作区指令」
+      // （AGENTS.md）与「运行时上下文」也写成 user/message，混进来就会把整篇 AGENTS.md
+      // 当成一个用户气泡显示出来（见文件头「同类型不同来源」）。
+      const source = (d.source ?? {}) as Record<string, unknown>
+      if (source.kind !== 'user') return null
       return { type: 'user.message', payload: { text: textOf(d.content), dshSeq: ev.seq } }
+    }
 
     case 'assistant/message': {
       const text = textOf(d.message?.content)
@@ -128,4 +138,26 @@ export function mapDshEvent(ev: DshEvent): MappedEvent | null {
     default:
       return null
   }
+}
+
+/* ============================================================
+   历史遗留：注入的上下文曾被当成用户消息落库
+
+   M3 早期映射没看 source.kind，DSH 注入的 AGENTS.md 与运行时上下文被当成用户消息写进了
+   IndexedDB。这些**旧事件里没有 source.kind 可查**，只能按内容特征认，所以这个判据
+   只服务「加载旧会话时的一次性清理」；新写入的事件已由上面的 mapDshEvent 挡在门外。
+
+   会话标题按 18 字截断保存，因此标题可能只是这些开头的**前缀**
+   （`Current runtime context.` 会截成 `Current runtime co`），于是两边都判一次；
+   `>= 12` 是为了不让「Current」这类短标题误伤。
+   ============================================================ */
+
+const INJECTED_PREFIXES = ['<system-reminder>', 'Current runtime context.']
+
+export function isInjectedContextText(text: string): boolean {
+  const head = text.trimStart()
+  if (!head) return false
+  return INJECTED_PREFIXES.some(
+    (prefix) => head.startsWith(prefix) || (head.length >= 12 && prefix.startsWith(head)),
+  )
 }

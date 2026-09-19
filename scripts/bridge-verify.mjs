@@ -7,7 +7,7 @@
    整个配置树装载卡死，最终只看到一个 `initialize 超时（30000ms）`。
    手工起桥验证时如果先把环境变量设好，恰好会把这类问题掩盖掉 —— 所以交给自己起桥的脚本。
 
-   做法：临时 DSH_HOME + 伪造的 API Key（模型调用必然失败，因此零成本），
+   做法：临时 DSH_HOME + 临时会话 workspace + 伪造的 API Key（模型调用必然失败，因此零成本），
    断言：桥就绪且 API v3 → 常驻会话能握手 → MCP 子进程挂上（日志里有就绪行）
         → 一轮请求在秒级返回，且失败原因是 AUTH 而不是 initialize 超时。
    发现问题以非零码退出，并清理临时目录与子进程。 */
@@ -20,6 +20,9 @@ const PORT = Number(process.env.SHUAN_VERIFY_PORT || 8805)
 const BASE = `http://127.0.0.1:${PORT}`
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const home = mkdtempSync(join(tmpdir(), 'shuan-verify-'))
+// 会话 workspace 也压进临时目录：它的默认值在用户家目录（~/.shuan/workspace，
+// 故意放在仓库外，见桥的 resolveWorkspace），验收脚本不许碰用户数据
+const workspace = join(home, 'workspace')
 
 let log = ''
 const bridge = spawn(process.execPath, ['server/dsh-bridge.mjs'], {
@@ -27,6 +30,7 @@ const bridge = spawn(process.execPath, ['server/dsh-bridge.mjs'], {
     ...process.env,
     SHUAN_BRIDGE_PORT: String(PORT),
     SHUAN_DSH_HOME: home,
+    SHUAN_DSH_WORKSPACE: workspace,
     DEEPSEEK_API_KEY: 'sk-invalid-verify', // 假的：只验证接线，不烧额度
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -54,6 +58,7 @@ try {
   ok('桥就绪', !!health?.ok, health ? `api=${health.api} stub=${health.stub}` : '无响应')
   ok('API 版本为 3（前端要求）', health?.api === 3)
   ok('覆盖层已接线', health?.patch?.present === true)
+  ok('会话 workspace 已生效', log.includes(`会话 workspace=${workspace}`), workspace)
 
   /* 2. 一轮请求：不花额度，但会真实走 常驻会话握手 + MCP 装载 */
   const t0 = Date.now()

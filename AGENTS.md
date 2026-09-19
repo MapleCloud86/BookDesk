@@ -28,12 +28,13 @@
 | 任何改动 | `npm run check`（模块边界 R1–R10）· `npm run build`（含 check + tsc） |
 | 前端路由 / hook / 组件 | `npm run verify:nav`（需先起 `npm run dev`） |
 | 桥 / 常驻会话 / MCP / 覆盖层 | `npm run verify:bridge`（零额度：临时 DSH_HOME + 假 Key，自己起桥） |
+| 会话事件映射（DSH 事件形状） | `npm run verify:events`（纯函数，不需要起服务） |
 | 导入器（EPUB / PDF） | `npm run verify:epub` |
 | 改完想手工试 | `npm run agent`（含 `--watch`，改桥代码自动重启）+ `npm run dev` |
 
 两条硬要求：
 
-- **这三个 verify 脚本必须"自己起服务"**，不许改用「我先手工把环境设好再跑」的方式验证。真实事故：MCP 脚本路径曾从 `process.env` 读空串，因为手工设过变量而一路绿灯，最后表现为 `initialize 超时（30000ms）`。
+- **`verify:*` 必须"自己起服务"**（唯一例外是纯函数的 `verify:events`，它压根不连服务），不许改用「我先手工把环境设好再跑」的方式验证。真实事故：MCP 脚本路径曾从 `process.env` 读空串，因为手工设过变量而一路绿灯，最后表现为 `initialize 超时（30000ms）`。
 - **不许绕过失败**：`check` 报违规就改代码或（确实需要时）在脚本里显式登记例外并写理由，不要放宽规则。
 
 ---
@@ -117,7 +118,7 @@
 | 架构页（地形图，改功能同轮更新） | `src/app/architecture/data.ts` · `ArchitecturePage.tsx` |
 | 壳层与左栏 | `src/app/AgentShell.tsx` · `src/styles/` |
 | 规则守卫 | `scripts/check-boundaries.mjs` |
-| 验收脚本 | `scripts/{nav-verify,bridge-verify,epub-verify}.mjs` |
+| 验收脚本 | `scripts/{event-map-verify,bridge-verify,nav-verify,epub-verify}.mjs` |
 | 规范自身（改约定就改这三份） | `AGENTS.md` · `README.md` · `docs/产品演进与现状.md` |
 
 ---

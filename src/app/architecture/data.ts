@@ -518,7 +518,7 @@ export const runtimeNodes: ArchNode[] = [
     icon: 'agent',
     path: 'agent/dsh-home',
     detail:
-      '华安背后的模型运行时：以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。',
+      '华安背后的模型运行时：以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。会话工作目录是另一回事，默认在仓库之外（~/.shuan/workspace）——放在仓库内会让 DSH 顺 .git 找到仓库根的 AGENTS.md 并每轮注入。',
     contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入子进程 · --patch server/shuan.patch.yml',
     tags: ['0.1.2-rc.1', '独立运行时'],
   },

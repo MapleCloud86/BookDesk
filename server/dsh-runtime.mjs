@@ -14,8 +14,15 @@
  * 于是「同一个 sessionId 多轮」得到的是同一个 agent —— 这就是多轮记忆的来源。
  * 协议层手写（与 server/shuan-mcp.mjs 同样的取舍：零依赖、只需要用到的几个方法）。
  *
+ * **`home`（DSH_HOME，运行状态）与 `cwd`（会话工作目录）是两回事**：前者装 profiles /
+ * settings / 会话日志 / 独立 Key，后者决定会话 header、fs 沙箱根，以及 DSH 的指令链
+ * （「从项目根目录到会话工作目录」逐层找 AGENTS.md，项目根靠 `.git` 向上找）。
+ * 调用方必须把 `cwd` 放在仓库之外，否则仓库根的 AGENTS.md 会被每轮注入 —— 见桥的
+ * resolveWorkspace()。
+ *
  * 已知限制：SDK 服务的 createSession 只 create，不读持久历史，
  * 因此**桥重启后同一个 sessionId 会是全新的 agent**（书案 UI 的历史仍在，只是模型不再记得）。
+ * 换成别的 workspace 目录同理（会话按 workspace 分目录存放）。
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -182,7 +189,7 @@ export function createDshRuntime({
     if (patchFile) args.push('--patch', patchFile)
     childExited = false
     buffer = ''
-    child = spawn(process.execPath, args, { env, cwd: home, stdio: ['pipe', 'pipe', 'pipe'] })
+    child = spawn(process.execPath, args, { env, cwd, stdio: ['pipe', 'pipe', 'pipe'] })
     // stdout 是协议专用：任何日志都必须走 stderr
     child.stdout.on('data', (chunk) => {
       buffer += String(chunk)

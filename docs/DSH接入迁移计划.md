@@ -271,7 +271,7 @@ node <bin.js> --profile headless --patch <abs>/server/shuan.patch.yml "<用户�
 
 | DSH 事件                    | 书案事件                     | 处理                                                                                   |
 | ------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| `user/message`            | `user.message`           | 回显；与本地先行 append 配对（§6.3）。**迁移后去掉 `mentionPrefix` 前缀拼接**——有真工具了，`@《书名》` 原文足够          |
+| `user/message`            | `user.message`           | **只认 `source.kind === 'user'`**（DSH 把注入的上下文也写成这个事件类型：工作区指令 AGENTS.md → `agent-instructions`，运行时上下文 → `plugin`，见 §6.5）；回显与本地先行 append 配对（§6.3）。**迁移后去掉 `mentionPrefix` 前缀拼接**——有真工具了，`@《书名》` 原文足够          |
 | `assistant/message`       | `assistant.message`      | `payload.usage` 取 DSH 的 `usage`（含 `interrupted`）；`step` 一并写入                         |
 | `tool/call`               | `tool.call`              | `arguments` 是**原始 JSON 字符串**，需 `JSON.parse`；`callId` 作为与 result 的配对键；带 `turn`/`step` |
 | `tool/result`             | `tool.result`            | `message.content` 的文本块即摘要；`error` 存在 → `ok:false`                                    |
@@ -283,7 +283,7 @@ node <bin.js> --profile headless --patch <abs>/server/shuan.patch.yml "<用户�
 
 ### 6.3 事件流回传与配对规则
 
-- **user.message 去重**：书案 `send()` 仍先本地 `append('user.message', {text, mentions})`（保留 mentions 这种 DSH 不知道的元数据），并推入 pending 队列。收到 DSH 回显的 `user/message` 时，**不新增事件**，只把 DSH 的 `seq`/`time` patch 到 pending 里那一条；pending 为空时才新增（比如消息来自其他客户端）。单标签页串行发送，FIFO 配对是安全的。
+- **user.message 去重**：书案 `send()` 仍先本地 `append('user.message', {text, mentions})`（保留 mentions 这种 DSH 不知道的元数据），并推入 pending 队列。收到 DSH 回显的 `user/message` 时**不新增事件**（只消化 pending；DSH 的 `seq`/`time` 不回填 —— 落地形态与本文原计划不同），pending 为空时才新增（比如消息来自其他客户端）。**进入配对与建行的前提都是 `source.kind === 'user'`**：DSH 把注入的上下文（工作区指令 / 运行时上下文）也写成 `user/message`，它们既不吃 pending 也不建行。单标签页串行发送，FIFO 配对是安全的。
 - **顺序**：桥按 DSH 的 `seq` 递增推送；浏览器若发现跳跃（断线），只标记"有缺口"，不强行补齐。
 - **busy 状态**：由 `session.status` 驱动（`running`/`idle`），比现在靠 `finally setBusy(false)` 更准。
 
@@ -300,8 +300,9 @@ node <bin.js> --profile headless --patch <abs>/server/shuan.patch.yml "<用户�
 
 ### 6.5 workspace 与 `AGENTS.md`
 
-- `initialize.cwd` 决定 session header、`AGENTS.md` 发现链与 fs 沙箱根。**建议新建一个专用空目录**（如 `<repo>/agent/workspace`）作为 cwd，避免模型的文件工具碰到用户仓库（即便 Phase 1 已关掉 fs 工具，这仍是纵深防御）。
+- `initialize.cwd` 决定 session header、`AGENTS.md` 发现链与 fs 沙箱根。**必须是仓库之外的专用空目录**（默认 `~/.shuan/workspace`，落地见 §9.3 第 7 条）：既避免模型的文件工具碰到用户仓库（即便 Phase 1 已关掉 fs 工具，这仍是纵深防御），也断开下面那条注入链。注意仓库内的子目录（哪怕 `agent/workspace`）都不行 —— 链找的是 `.git`，不是自己这一层。
 - `AGENTS.md` 的正确用途：**放"字段语义 / 查询约定 / 别把整库塞进上下文"这类元指令**，不放数据。已知坑：① 整文件常驻、超 `maxBytes: 65536` 时先丢弃更宽的整个文件；② **没有 watcher**，只有 `read`/`write`/`edit` 成功后才刷新——所以它不适合放会频繁变化的内容。
+- **实测后果（这条链真的会咬人）**：M3 落地时把 cwd 写成了 `DSH_HOME`（默认 `<repo>/agent/dsh-home`），发现链于是顺着 `.git` 走到仓库根（`baselineIdentity.projectRoot = "../.."`），**整篇开发规范 `AGENTS.md` 每轮都作为上下文注入**（`source.kind='agent-instructions'`）。它既占上下文，也以 `user/message` 事件的形式混进书案事件流（后者已由 `mapDshEvent` 按 `source.kind` 过滤，见 §6.2）。零额度复现：同一个仓库内的 home，只换 workspace 位置、用假 Key 跑一轮，就能看到 `agent-instructions` 出现 / 消失。
 
 ### 6.6 验收
 
@@ -368,6 +369,7 @@ M1 当天就能量到收益（`toolsTokens` 掉到接近 0）。
 4. **工具事件改由 DSH 事件流提供**（`tool/call` + `tool/result`，靠 `callId` 配对补工具名）；浏览器侧的 `tool-bridge` 因此**不再自己写 tool 事件**，只负责执行与回执 —— 否则同一行会出现两遍。
 5. **多步的中间说明恢复显示**：headless 只回最后一条助手消息，而事件流每个 step 都有一条 `assistant/message`，因此「我先查一下书库」这类中间话术会照常出现在对话流里（与 M2 之前的外部循环体验一致）。
 6. **`session-title-llm` 已恢复**（M1 曾关掉）：常驻会话下一次会话只触发一次标题调用，标题经 `/api/usage` 回填到书案的历史列表；只回填一次，用户之后改名不再被覆盖。
+7. **工作目录与 `DSH_HOME` 分开，且默认在仓库之外**（`~/.shuan/workspace`，可用 `SHUAN_DSH_WORKSPACE` 覆盖）：M3 最初把 `cwd` 写成了 `home`，于是 DSH 的指令链顺 `.git` 找到仓库根的 `AGENTS.md` 并每轮注入（见 §6.5）。现在 `spawn` 的 cwd 与 `initialize.cwd` 都用它，桥启动时会创建该目录（失败时报出目录名与处置，不抛裸栈）。**代价**：DSH 的会话按 workspace 分目录存放（`sessions/--<workspace>--/<sessionId>/`），换目录后既有会话的模型记忆不再连续；书案 UI 的历史与用量读数不受影响（用量来自 `projcache`，不按 workspace 分）。
 
 ### 9.5 M4 落地说明（以落地为准）
 

@@ -11,6 +11,7 @@
     "agent": "node --watch server/dsh-bridge.mjs",
     "check": "node scripts/check-boundaries.mjs",
     "verify:bridge": "node scripts/bridge-verify.mjs",
+    "verify:events": "node scripts/event-map-verify.mjs",
     "verify:nav": "node scripts/nav-verify.mjs",
     "verify:epub": "node scripts/epub-verify.mjs",
     "verify:epub:e2e": "node scripts/epub-e2e.mjs http://localhost:5173/"
