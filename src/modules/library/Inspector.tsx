@@ -3,7 +3,6 @@ import { BookOpen, Plus, Trash2, X } from 'lucide-react'
 import {
   useLibraryActions,
   useLibrarySelector,
-  useSelectedBooks,
 } from './store'
 import { navigate } from '@/platform/router'
 import { Cover, FormatBadge, Progress, Stars, TagChips, formatDate } from './parts'
@@ -281,34 +280,29 @@ function Batch({ books }: { books: Book[] }) {
 }
 
 export function Inspector({
-  /** 指定要检视的书（不传则用图书馆列表的选中项） */
+  /** 由共享属性栏指定要检视的书 */
   bookIds,
-  /** 传了则显示关闭按钮（对话右侧的属性栏用） */
+  /** 关闭共享属性栏，保留列表选择 */
   onClose,
 }: {
-  bookIds?: string[]
-  onClose?: () => void
+  bookIds: string[]
+  onClose: () => void
 }) {
   useRenderProbe('inspector')
-  const selectedBooks = useSelectedBooks()
   const allBooks = useLibrarySelector((s) => s.books)
   const books = bookIds
-    ? bookIds
-        .map((id) => allBooks.find((b) => b.id === id))
-        .filter((b): b is Book => !!b)
-    : selectedBooks
+    .map((id) => allBooks.find((b) => b.id === id))
+    .filter((b): b is Book => !!b)
   if (books.length === 0) return null
 
   return (
     <div className={s.root}>
-      {onClose && (
-        <div className={s.paneHead}>
-          <span className={s.paneTitle}>书籍属性</span>
-          <Button variant="ghost" size="icon" className="size-6" title="关闭" onClick={onClose}>
-            <X className="size-3.5" />
-          </Button>
-        </div>
-      )}
+      <div className={s.paneHead}>
+        <span className={s.paneTitle}>书籍属性</span>
+        <Button variant="ghost" size="icon" className="size-6" title="关闭" onClick={onClose}>
+          <X className="size-3.5" />
+        </Button>
+      </div>
       {books.length === 1 ? <Single book={books[0]} /> : <Batch books={books} />}
     </div>
   )

@@ -5,8 +5,8 @@
  * 职责：
  *  1. 维护一套**独立于全局 ~/.dsh 的 DSH_HOME**（默认 <项目>/agent/dsh-home），
  *     由书案自己配置模型与独立 API Key，互不干扰；
- *  2. 浏览器无法拉进程，本桥代为 spawn 真实 dsh headless，
- *     把书库元数据摘要 + 管家指令交给模型，回收结构化「动作建议」JSON。
+ *  2. 浏览器无法拉进程，本桥代为启动项目内 DSH SDK 常驻进程，
+ *     经 MCP 执行工具，经 SSE 回传会话事件。
  *
  * 运行：  npm run agent                       # http://127.0.0.1:8790
  * 配置：  首页管家面板 → 齿轮 → 填写目录/模型/独立 API Key → 保存
@@ -15,68 +15,38 @@
  * 环境：
  *   SHUAN_BRIDGE_PORT   端口（默认 8790）
  *   SHUAN_DSH_HOME      独立 DSH 运行目录（默认 <项目>/agent/dsh-home）
- *   SHUAN_DSH_WORKSPACE 会话工作目录（默认 ~/.shuan/workspace，**故意在仓库外**，
- *                       否则 DSH 会顺 .git 找到仓库根的 AGENTS.md 并每轮注入，见 resolveWorkspace）
- *   SHUAN_DSH_BIN       dsh bin.js 路径（默认自动探测 npx 缓存）
+ *   SHUAN_DSH_WORKSPACE 会话工作目录（默认 ~/.shuan/workspaces/<项目标识>，**故意在仓库外**，
+ *                       否则 DSH 会顺 .git 找到仓库根的 AGENTS.md 并每轮注入，见 server/dsh-paths.mjs）
+ *   SHUAN_DSH_BIN       dsh bin.js 路径（默认项目 node_modules 中的固定版本）
  *   SHUAN_DSH_STUB=1    不调模型、不起 dsh，但按真实事件形状跑完一轮（含一次真实工具调用）
- *   DEEPSEEK_API_KEY    也可由外层环境提供（不持久化）；优先用配置的独立 key
+ *   SHUAN_DEEPSEEK_API_KEY 可由书案专用环境变量提供（不持久化）；优先用配置的独立 key
  */
 import http from 'node:http'
-import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createDshRuntime } from './dsh-runtime.mjs'
+import { PROJECT_ROOT, resolveDshPaths } from './dsh-paths.mjs'
 
 const PORT = Number(process.env.SHUAN_BRIDGE_PORT || 8790)
 const STUB = !!process.env.SHUAN_DSH_STUB
-const ENV_KEY = process.env.DEEPSEEK_API_KEY || ''
+const ENV_KEY = process.env.SHUAN_DEEPSEEK_API_KEY || ''
+const paths = resolveDshPaths()
 
-function defaultHome() {
-  return path.join(process.cwd(), 'agent', 'dsh-home')
-}
 function resolveHome(hint) {
-  if (hint && typeof hint === 'string' && hint.trim()) {
-    return path.isAbsolute(hint) ? hint : path.join(process.cwd(), hint)
-  }
-  return process.env.SHUAN_DSH_HOME || defaultHome()
+  if (hint && typeof hint === 'string' && hint.trim()) return path.resolve(PROJECT_ROOT, hint.trim())
+  return paths.home
 }
 
-/**
- * 会话工作目录（`initialize.cwd`），与 DSH_HOME 分开，**且必须在仓库之外**。
- *
- * 为什么不复用 home：DSH 的指令链是「从项目根目录到会话工作目录」的每一层目录
- * （见 @deepseek-ai/dsh-agent-instructions 的说明），项目根靠 `.git` 向上找。
- * home 在仓库内时（默认 `<项目>/agent/dsh-home`），这条链会顺 `.git` 走到仓库根，
- * 把整篇《书案 · 开发规范》AGENTS.md 每一轮都注入读书对话 —— 读书管家因此收到一份
- * 开发规范，白烧上下文，而且它是以 `user/message` 事件的形式混进书案事件流的。
- *
- * 仓库内的任何子目录都不行（`agent/workspace` 也一样）：链找的是 `.git`，不是自己这一层。
- */
-function defaultWorkspace() {
-  return path.join(os.homedir(), '.shuan', 'workspace')
-}
 function resolveWorkspace() {
-  return process.env.SHUAN_DSH_WORKSPACE || defaultWorkspace()
+  return paths.workspace
 }
 
-function findBin() {
-  if (process.env.SHUAN_DSH_BIN) return process.env.SHUAN_DSH_BIN
-  const npxRoot = path.join(os.homedir(), '.npm', '_npx')
-  if (fs.existsSync(npxRoot)) {
-    for (const c of fs.readdirSync(npxRoot)) {
-      const p = path.join(npxRoot, c, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
-      if (fs.existsSync(p)) return p
-    }
-  }
-  return ''
-}
-
-const BIN = findBin()
+const BIN = paths.bin
 /**
  * 书案的 dsh 覆盖层：换人格 + 关掉与阅读工作台无关的原生工具。
- * 必须传绝对路径 —— 子进程的 cwd 是 DSH_HOME，相对路径会解析错。
+ * 必须传绝对路径 —— 子进程的 cwd 是仓库外 workspace，相对路径会解析错。
  */
 const PATCH_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shuan.patch.yml')
 /**
@@ -294,7 +264,7 @@ function getRuntime() {
     home,
     apiKey: cfg.apiKey || ENV_KEY,
     // 会话工作目录：决定 session header、fs 沙箱根与 DSH 的 AGENTS.md 发现链。
-    // 故意与 home 分开并放在仓库外，理由见 resolveWorkspace()
+    // 故意与 home 分开并放在仓库外，理由见 server/dsh-paths.mjs
     cwd: resolveWorkspace(),
     provider: cfg.provider || 'deepseek-official',
     model: cfg.model || DEFAULT_MODEL,
@@ -369,6 +339,7 @@ const server = http.createServer(async (req, res) => {
       stub: STUB,
       home,
       bin: BIN || null,
+      workspace: resolveWorkspace(),
       version: ver,
       model: cfg.model || DEFAULT_MODEL,
       provider: cfg.provider || 'deepseek-official',
@@ -377,7 +348,7 @@ const server = http.createServer(async (req, res) => {
       api: API_VERSION,
       // 覆盖层接线状态：改完 yml 忘了重启桥时，这里能一眼看出来
       patch: { path: PATCH_FILE, present: fs.existsSync(PATCH_FILE) },
-      reason: !BIN ? '未找到 dsh' : !apiKey ? '尚未配置独立 API Key' : '',
+      reason: !BIN ? '未找到项目 DSH，请运行 npm ci；若设置了 SHUAN_DSH_BIN，请检查该路径' : !apiKey ? '尚未配置独立 API Key' : '',
     })
   }
 
@@ -387,6 +358,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, {
       home,
       bin: BIN || null,
+      workspace: resolveWorkspace(),
       stub: STUB,
       provider: cfg.provider || 'deepseek-official',
       model: cfg.model || DEFAULT_MODEL,
@@ -474,7 +446,7 @@ const server = http.createServer(async (req, res) => {
     const apiKey = cfg.apiKey || ENV_KEY
     if (!sessionId) return send(res, 400, { ok: false, error: '缺少 sessionId' })
     if (!prompt) return send(res, 400, { ok: false, error: '空提示' })
-    if (!BIN) return send(res, 500, { ok: false, error: '未找到 dsh（设置 SHUAN_DSH_BIN 或先安装 @deepseek-ai/dsh）' })
+    if (!BIN) return send(res, 500, { ok: false, error: '未找到项目 DSH，请运行 npm ci；若设置了 SHUAN_DSH_BIN，请检查该路径' })
     if (!apiKey) {
       return send(res, 400, { ok: false, error: '尚未配置独立 API Key：请在「读书管家 → 设置」里填写，或 POST /config 注入' })
     }
@@ -522,7 +494,7 @@ try {
 } catch (error) {
   console.error(`[shuan-bridge] 无法创建会话 workspace：${workspace0}`)
   console.error(`[shuan-bridge] ${error?.message ?? error}`)
-  console.error('[shuan-bridge] 用 SHUAN_DSH_WORKSPACE 指向一个可写目录（默认 ~/.shuan/workspace）')
+  console.error('[shuan-bridge] 用 SHUAN_DSH_WORKSPACE 指向一个可写目录（默认 ~/.shuan/workspaces/<项目标识>）')
   process.exit(1)
 }
 if (!STUB) {
@@ -544,7 +516,7 @@ server.on('error', (error) => {
 // 桥退出（含 --watch 重启）时收掉常驻运行时，避免留下孤儿进程
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    void runtime?.stop().finally(() => process.exit(0))
+    void Promise.resolve(runtime?.stop()).finally(() => process.exit(0))
   })
 }
 
@@ -552,7 +524,7 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`[shuan-bridge] DeepSeek Harness 桥已就绪 http://127.0.0.1:${PORT}（API v${API_VERSION}）`)
   console.log(`[shuan-bridge] 独立 DSH_HOME=${home0} | stub=${STUB} | keySet=${!!(cfg0.apiKey || ENV_KEY)}`)
   console.log(`[shuan-bridge] 会话 workspace=${workspace0}`)
-  console.log(`[shuan-bridge] dsh bin=${BIN || '(未找到，设置 SHUAN_DSH_BIN)'}`)
+  console.log(`[shuan-bridge] dsh bin=${BIN || '(未找到，请运行 npm ci 或检查 SHUAN_DSH_BIN)'}`)
   console.log(
     `[shuan-bridge] 覆盖层 patch=${PATCH_FILE} ${fs.existsSync(PATCH_FILE) ? '已接线' : '⚠️ 未找到，本轮不会传 --patch'}`,
   )

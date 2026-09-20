@@ -1,6 +1,7 @@
 import { getReader } from '@/platform/registry'
 import { useWorkbench } from '@/modules/reading/state'
 import s from './ReaderHost.module.css'
+import { scrollReaderToElement } from './reader/navigation'
 
 /* ============================================================
    阅读区宿主：按当前文档的 kind 动态挂载对应阅读器
@@ -29,7 +30,8 @@ export function ReaderHost() {
         document={activeDocument}
         activeAnnotationId={state.activeAnnotationId}
         onAnchor={(a) => {
-          document.getElementById(a.blockId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          const el = document.getElementById(a.blockId)
+          if (el) scrollReaderToElement(el)
         }}
       />
     </div>

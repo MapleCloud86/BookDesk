@@ -218,9 +218,9 @@ export function useActiveQuery(): {
   }, [filters, filterJoin, sort, categories, annotations])
 }
 
-/** 正在检视的书（对话里点书籍实体 → 右侧属性栏） */
-export function useInspectBookId(): string | null {
-  return useLibrarySelector((s) => s.inspectBookId)
+/** 共享属性栏的书籍（对话引用与列表单选 / 多选） */
+export function useInspectBookIds(): string[] {
+  return useLibrarySelector((s) => s.inspectBookIds)
 }
 
 /** 单本书（按 id；书库数据不变则引用不变） */
@@ -263,7 +263,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       search: '',
       view: 'card',
       importOpen: false,
-      inspectBookId: null,
+      inspectBookIds: [],
     })
   }
   const store = storeRef.current

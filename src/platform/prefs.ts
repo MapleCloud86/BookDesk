@@ -4,7 +4,10 @@
       CONTENT_MIN=640、EDGE_BUDGET=176、自适应兜底 clamp(column*.64, 680..920)
    ============================================================ */
 
+export type ReadingMode = 'paged' | 'scroll'
+
 export interface ReaderPrefs {
+  mode: ReadingMode
   fontScale: number
   /** null = 无用户偏好，按容器自适应（DSH: clamp(column*.64, 680..920)） */
   width: number | null
@@ -56,12 +59,12 @@ export function loadReaderPrefs(): ReaderPrefs {
     if (raw) {
       const d = JSON.parse(raw) as Partial<ReaderPrefs>
       const w = typeof d.width === 'number' && Number.isFinite(d.width) && d.width > 0 ? clampWidth(d.width) : null
-      return { fontScale: clampFontScale(d.fontScale ?? 1), width: w }
+      return { fontScale: clampFontScale(d.fontScale ?? 1), width: w, mode: d.mode === 'scroll' ? 'scroll' : 'paged' }
     }
   } catch {
     /* ignore */
   }
-  return { fontScale: 1, width: null }
+  return { fontScale: 1, width: null, mode: 'paged' }
 }
 
 export function saveReaderPrefs(p: ReaderPrefs): void {

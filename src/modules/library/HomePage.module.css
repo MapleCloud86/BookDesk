@@ -92,7 +92,7 @@
   color: var(--text);
 }
 
-/* ---------- 主体三列 ---------- */
+/* ---------- 书库主体 ---------- */
 .body {
   flex: 1;
   min-height: 0;
@@ -115,50 +115,6 @@
 
 .viewWrap {
   height: 100%;
-}
-
-.right {
-  flex: none;
-  width: 384px;
-  height: 100%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.rightHead {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: 38px;
-  padding: 0 var(--sp-4);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-2);
-}
-
-.tabBadge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--r-full);
-  background: var(--accent);
-  color: var(--accent-on);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-}
-
-.rightBody {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
 }
 
 /* ---------- 空状态 ---------- */
@@ -196,9 +152,6 @@
 }
 
 @media (max-width: 860px) {
-  .right {
-    width: 280px;
-  }
   .stats {
     display: none;
   }

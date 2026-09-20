@@ -13,6 +13,8 @@ import type { Block, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
 import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/platform/ui/icons'
 import s from './ReaderView.module.css'
+import { usePagination } from './usePagination'
+import { scrollReaderToElement } from './navigation'
 
 /* ============================================================
    阅读器（正文渲染 + 划词批注）
@@ -191,7 +193,6 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<Sel | null>(null)
-  const lastScroll = useRef(0)
 
   // lib.annotationsFor 每次返回新数组：用 ref 让下面的定位 effect 只认 annotationJump
   const annsRef = useRef(anns)
@@ -210,15 +211,6 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
   const fontScale = state.fontScale
   const chars = useMemo(() => countChars(document), [document])
 
-  // 切换文档时，滚动到既有进度
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const max = el.scrollHeight - el.clientHeight
-    el.scrollTop = max * (document.progress ?? 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document.id])
-
   // 从批注面板点条目：滚动到正文里的那条批注并闪烁。
   // 依赖 annotationJump（{id, n}）而不是 activeAnnotationId —— 这样连点同一条也会重新定位。
   useEffect(() => {
@@ -232,22 +224,11 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
       root.querySelector<HTMLElement>(`[data-ann-id="${jump.id}"]`) ??
       (blockId ? root.querySelector<HTMLElement>(`[data-block-id="${blockId}"]`) : null)
     if (!el) return
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    scrollReaderToElement(el)
     el.classList.add(s.flash)
     const t = setTimeout(() => el.classList.remove(s.flash), 1400)
     return () => clearTimeout(t)
   }, [state.annotationJump, s.flash])
-
-  const onScroll = useCallback(() => {
-    const now = performance.now()
-    if (now - lastScroll.current < 120) return
-    lastScroll.current = now
-    const el = scrollRef.current
-    if (!el) return
-    const max = el.scrollHeight - el.clientHeight
-    const p = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0
-    dispatch({ type: 'set-document-progress', id: document.id, progress: p })
-  }, [dispatch, document.id])
 
   const onMarkClick = useCallback(
     (id: string) => dispatch({ type: 'set-active-annotation', id }),
@@ -320,7 +301,7 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     const sc = scrollRef.current
     const root = rootRef.current
     if (!sc) return
-    const measure = () => setColumnW(Math.round(sc.clientWidth))
+    const measure = () => setColumnW(Math.round(root?.clientWidth ?? sc.clientWidth))
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(sc)
@@ -334,6 +315,16 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
 
   /** 实际渲染的正文宽度：有偏好按其解算，无偏好按容器自适应（DSH 语义） */
   const contentWidth = resolveContentWidth(columnW, width)
+  const paged = state.readingMode === 'paged'
+  const { page, pages, onScroll, goToPage } = usePagination({
+    viewportRef: scrollRef,
+    mode: state.readingMode,
+    documentId: document.id,
+    progress: document.progress ?? 0,
+    fontScale,
+    width: contentWidth,
+    onProgress: (progress) => dispatch({ type: 'set-document-progress', id: document.id, progress }),
+  })
   // 与 DSH 一致的拖拽模型：pointer capture + rAF 节流 + 相对拖拽起点 dx
   const dragRef = useRef<{
     origin: number
@@ -413,6 +404,18 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
   return (
     <div className={s.root} ref={rootRef} style={{ '--reader-content-width': `${contentWidth}px` } as CSSProperties}>
       <div className={s.toolbar}>
+        <select
+          className={s.modeSelect}
+          aria-label="阅读模式"
+          value={state.readingMode}
+          onChange={(event) => {
+            setSel(null)
+            dispatch({ type: 'set-reading-mode', mode: event.target.value === 'scroll' ? 'scroll' : 'paged' })
+          }}
+        >
+          <option value="paged">横向翻页</option>
+          <option value="scroll">纵向滚动</option>
+        </select>
         <span className={s.toolbarLeft}>
           <IconTextSize size={15} />
           <button
@@ -488,7 +491,17 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
         </button>
       </div>
 
-      <div className={s.scroll} ref={scrollRef} onScroll={onScroll}>
+      <div
+        className={`${s.scroll} ${paged ? s.paged : ''}`}
+        ref={scrollRef}
+        onScroll={onScroll}
+        data-reader-viewport
+        data-mode={state.readingMode}
+        data-page={page}
+        data-pages={pages}
+        tabIndex={0}
+        aria-label="阅读正文"
+      >
         <div
           className={s.docWrap}
           data-dragging={dragging || undefined}
@@ -546,6 +559,14 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
         </article>
         </div>
       </div>
+
+      {paged && (
+        <nav className={s.pagination} aria-label="翻页">
+          <button className={s.pageButton} disabled={page === 0} onClick={() => goToPage(page - 1)}>上一页</button>
+          <span className={s.pageNumber} aria-live="polite">第 {page + 1} / {pages} 页</span>
+          <button className={s.pageButton} disabled={page >= pages - 1} onClick={() => goToPage(page + 1)}>下一页</button>
+        </nav>
+      )}
 
       {(['left', 'right'] as const).map((side) => (
         <span

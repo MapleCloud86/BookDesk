@@ -28,8 +28,8 @@ export interface LibraryState {
   search: string
   view: LibraryView
   importOpen: boolean
-  /** 正在右侧检视属性的书（对话里点书籍实体时用，独立于列表多选） */
-  inspectBookId: string | null
+  /** 共享右侧属性栏的书籍；对话引用与列表选择都更新此处，空数组表示关闭 */
+  inspectBookIds: string[]
 }
 
 export type LibraryAction =
@@ -89,6 +89,7 @@ function applySnapshot(state: LibraryState, snap: LibrarySnapshot): LibraryState
     categories: snap.categories.length ? snap.categories : seedCategories,
     annotations: snap.annotations ?? [],
     selectedIds: [],
+    inspectBookIds: [],
     search: '',
     ...migrateQuery(snap),
   }
@@ -159,16 +160,15 @@ export function migrateQuery(snap: Partial<LibrarySnapshot>): {
 export function reducer(state: LibraryState, action: LibraryAction): LibraryState {
   switch (action.type) {
     case 'select':
-      return { ...state, selectedIds: [action.id] }
-    case 'toggle-select':
-      return {
-        ...state,
-        selectedIds: state.selectedIds.includes(action.id)
-          ? state.selectedIds.filter((i) => i !== action.id)
-          : [...state.selectedIds, action.id],
-      }
+      return { ...state, selectedIds: [action.id], inspectBookIds: [action.id] }
+    case 'toggle-select': {
+      const selectedIds = state.selectedIds.includes(action.id)
+        ? state.selectedIds.filter((i) => i !== action.id)
+        : [...state.selectedIds, action.id]
+      return { ...state, selectedIds, inspectBookIds: selectedIds }
+    }
     case 'clear-selection':
-      return { ...state, selectedIds: [] }
+      return { ...state, selectedIds: [], inspectBookIds: [] }
     case 'set-search':
       return { ...state, search: action.q }
     case 'set-filters':
@@ -270,6 +270,7 @@ export function reducer(state: LibraryState, action: LibraryAction): LibraryStat
         ...state,
         books: state.books.filter((b) => !action.ids.includes(b.id)),
         selectedIds: state.selectedIds.filter((i) => !action.ids.includes(i)),
+        inspectBookIds: state.inspectBookIds.filter((i) => !action.ids.includes(i)),
       }
     case 'add-books':
       return { ...state, books: [...action.books, ...state.books] }
@@ -291,7 +292,7 @@ export function reducer(state: LibraryState, action: LibraryAction): LibraryStat
       return { ...state, categories: [...state.categories, { id, name }] }
     }
     case 'inspect-book':
-      return { ...state, inspectBookId: action.id }
+      return { ...state, inspectBookIds: action.id ? [action.id] : [] }
     case 'open-book':
       // 打开一本书：只记「最近阅读」时间；阅读页本身按路由加载
       return {

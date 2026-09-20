@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import type { ReadingMode } from '@/platform/prefs'
+import { pageStride, scrollReaderToElement } from './navigation'
+
+type Position = { id: string; fraction: number }
+
+/** 记录当前段落和段内位置；窗口、字号或阅读模式变化时不退回书首。 */
+function capture(viewport: HTMLElement, paged: boolean): Position | null {
+  const bounds = viewport.getBoundingClientRect()
+  for (const el of viewport.querySelectorAll<HTMLElement>('[data-block-id]')) {
+    const rects = Array.from(el.getClientRects())
+    const index = rects.findIndex((r) => r.right > bounds.left && r.left < bounds.right && r.bottom > bounds.top && r.top < bounds.bottom)
+    if (index < 0) continue
+    const rect = rects[index]
+    return { id: el.dataset.blockId!, fraction: paged ? index / rects.length : Math.max(0, (bounds.top - rect.top) / Math.max(1, rect.height)) }
+  }
+  return null
+}
+
+export function usePagination({ viewportRef, mode, documentId, progress, fontScale, width, onProgress }: {
+  viewportRef: RefObject<HTMLDivElement>
+  mode: ReadingMode
+  documentId: string
+  progress: number
+  fontScale: number
+  width: number
+  onProgress: (value: number) => void
+}) {
+  const [pagination, setPagination] = useState({ page: 0, pages: 1 })
+  const position = useRef<Position | null>(null)
+  const savedProgress = useRef(progress)
+  const reportedProgress = useRef<number | null>(null)
+  const progressCallback = useRef(onProgress)
+  progressCallback.current = onProgress
+  const currentDocument = useRef(documentId)
+  const paged = mode === 'paged'
+
+  const onScroll = useCallback(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const stride = pageStride(viewport)
+    const pages = paged ? Math.max(1, Math.round((viewport.scrollWidth - viewport.clientWidth) / stride) + 1) : 1
+    const page = Math.min(pages - 1, Math.max(0, Math.round(viewport.scrollLeft / stride)))
+    const max = viewport.scrollHeight - viewport.clientHeight
+    const p = paged ? (pages > 1 ? page / (pages - 1) : 0) : (max > 0 ? viewport.scrollTop / max : 0)
+    savedProgress.current = Math.max(0, Math.min(1, p))
+    position.current = capture(viewport, paged)
+    setPagination((old) => old.page === page && old.pages === pages ? old : { page, pages })
+    if (reportedProgress.current !== savedProgress.current) {
+      reportedProgress.current = savedProgress.current
+      progressCallback.current(savedProgress.current)
+    }
+  }, [paged, viewportRef])
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const article = viewport?.querySelector('article')
+    if (!viewport || !article) return
+    if (currentDocument.current !== documentId) {
+      currentDocument.current = documentId
+      savedProgress.current = progress
+      reportedProgress.current = null
+      position.current = null
+    }
+    let active = true
+    const restore = () => {
+      if (!active) return
+      const anchor = position.current
+      const element = anchor ? Array.from(viewport.querySelectorAll<HTMLElement>('[data-block-id]')).find((el) => el.dataset.blockId === anchor.id) : null
+      if (element && anchor) {
+        if (paged) {
+          const rects = Array.from(element.getClientRects())
+          const rect = rects[Math.min(rects.length - 1, Math.floor(anchor.fraction * rects.length))]
+          if (rect) {
+            const left = rect.left - viewport.getBoundingClientRect().left + viewport.scrollLeft
+            viewport.scrollTo({ left: Math.floor((left + 1) / pageStride(viewport)) * pageStride(viewport), top: 0, behavior: 'instant' })
+          }
+        } else {
+          scrollReaderToElement(element)
+          viewport.scrollTop += element.getBoundingClientRect().height * anchor.fraction
+          viewport.scrollLeft = 0
+        }
+      } else if (paged) {
+        const stride = pageStride(viewport)
+        const last = Math.max(0, Math.round((viewport.scrollWidth - viewport.clientWidth) / stride))
+        viewport.scrollTo({ left: Math.round(savedProgress.current * last) * stride, top: 0, behavior: 'instant' })
+      } else {
+        viewport.scrollTo({ top: savedProgress.current * (viewport.scrollHeight - viewport.clientHeight), left: 0, behavior: 'instant' })
+      }
+      viewport.style.setProperty('--page-height', `${article.clientHeight}px`)
+      onScroll()
+    }
+    restore()
+    const observer = new ResizeObserver(restore)
+    observer.observe(viewport)
+    observer.observe(article)
+    viewport.addEventListener('reader-location', onScroll)
+    viewport.addEventListener('load', restore, true)
+    void window.document.fonts.ready.then(restore)
+    return () => {
+      active = false
+      observer.disconnect()
+      viewport.removeEventListener('reader-location', onScroll)
+      viewport.removeEventListener('load', restore, true)
+    }
+    // progress 由本 hook 回写，只在换书时恢复，不能每次进度变化都重新定位。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documentId, paged, fontScale, width, viewportRef, onScroll])
+
+  const goToPage = useCallback((index: number) => {
+    const viewport = viewportRef.current
+    if (!viewport || !paged) return
+    const stride = pageStride(viewport)
+    const last = Math.max(0, Math.round((viewport.scrollWidth - viewport.clientWidth) / stride))
+    viewport.scrollTo({ left: Math.max(0, Math.min(last, index)) * stride, top: 0, behavior: 'instant' })
+    onScroll()
+  }, [paged, viewportRef, onScroll])
+
+  useEffect(() => {
+    if (!paged) return
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const turn = (direction: number) => goToPage(Math.round(viewport.scrollLeft / pageStride(viewport)) + direction)
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      if (target.closest('button') && !target.closest('[aria-label="翻页"]')) return
+      if (window.document.querySelector('[role="dialog"]')) return
+      if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); turn(1) }
+      if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); turn(-1) }
+      if (event.key === 'Home') { event.preventDefault(); goToPage(0) }
+      if (event.key === 'End') { event.preventDefault(); goToPage(Infinity) }
+    }
+    let touch: { x: number; y: number } | null = null
+    const onTouchStart = (event: TouchEvent) => {
+      touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null
+    }
+    const onTouchEnd = (event: TouchEvent) => {
+      if (!touch || !event.changedTouches.length || !window.getSelection()?.isCollapsed) return
+      const dx = event.changedTouches[0].clientX - touch.x
+      const dy = event.changedTouches[0].clientY - touch.y
+      touch = null
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1)
+    }
+    window.addEventListener('keydown', onKey)
+    viewport.addEventListener('touchstart', onTouchStart, { passive: true })
+    viewport.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      viewport.removeEventListener('touchstart', onTouchStart)
+      viewport.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [paged, viewportRef, goToPage])
+
+  return { ...pagination, onScroll, goToPage }
+}

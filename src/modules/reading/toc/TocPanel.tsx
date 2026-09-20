@@ -4,6 +4,7 @@ import { registerPanel } from '@/platform/registry'
 import { navigate } from '@/platform/router'
 import { IconArrowLeft } from '@/platform/ui/icons'
 import s from './TocPanel.module.css'
+import { scrollReaderToElement } from '../reader/navigation'
 
 /* ============================================================
    目录面板（阅读视图 · left 插槽）
@@ -40,7 +41,7 @@ function anchorMap(): Map<string, HTMLElement> {
 }
 
 export function TocPanel() {
-  const { activeDocument } = useWorkbench()
+  const { activeDocument, state } = useWorkbench()
   const [activeId, setActiveId] = useState<string | null>(null)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
 
@@ -67,11 +68,23 @@ export function TocPanel() {
       .filter((x): x is { item: (typeof items)[number]; el: HTMLElement } => !!x.el)
     if (anchors.length === 0) return
 
-    const scroller = anchors[0].el.closest<HTMLElement>('[class*="scroll"]')
+    const scroller = anchors[0].el.closest<HTMLElement>('[data-reader-viewport]')
     const visible = new Set<Element>()
     let last: string | null = null
 
     const pick = () => {
+      if (scroller?.dataset.mode === 'paged') {
+        const bounds = scroller.getBoundingClientRect()
+        let current = anchors[0].item.blockId
+        for (const { item, el } of anchors) {
+          const rect = el.getClientRects()[0]
+          if (!rect || rect.left >= bounds.right) break
+          current = item.blockId
+          if (rect.left >= bounds.left - 1) break
+        }
+        setActiveId(current)
+        return
+      }
       const readLine = (scroller?.getBoundingClientRect().top ?? 0) + 8
       let best: { id: string; top: number } | null = null
       for (const el of visible) {
@@ -106,8 +119,13 @@ export function TocPanel() {
       { root: scroller ?? null, rootMargin: '0px 0px -60% 0px', threshold: 0 },
     )
     anchors.forEach(({ el }) => io.observe(el))
-    return () => io.disconnect()
-  }, [activeDocument, items])
+    scroller?.addEventListener('scroll', pick, { passive: true })
+    pick()
+    return () => {
+      io.disconnect()
+      scroller?.removeEventListener('scroll', pick)
+    }
+  }, [activeDocument, items, state.readingMode])
 
   // 当前项滚进目录面板视野
   useEffect(() => {
@@ -123,7 +141,7 @@ export function TocPanel() {
   const go = (blockId: string) => {
     const el = anchorMap().get(blockId)
     if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollReaderToElement(el)
     setActiveId(blockId)
   }
 

@@ -178,7 +178,8 @@ export function createDshRuntime({
       DSH_TELEMETRY_DISABLED: '1',
       ...(bridgeUrl ? { SHUAN_BRIDGE_URL: bridgeUrl } : {}),
       ...(mcpScript ? { SHUAN_MCP_SCRIPT: mcpScript } : {}),
-      ...(apiKey ? { DEEPSEEK_API_KEY: apiKey } : {}),
+      // 不继承启动终端里的个人 Key，桥只传书案配置或专用环境变量。
+      DEEPSEEK_API_KEY: apiKey || '',
     }
     if (!mcpScript) {
       say('⚠️ 未拿到 MCP 脚本路径：覆盖层里的 mcp__shuan__* 工具将不可用（检查 server/shuan-mcp.mjs 是否存在）')

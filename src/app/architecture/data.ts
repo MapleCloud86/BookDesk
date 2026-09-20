@@ -48,7 +48,7 @@ export const appNodes: ArchNode[] = [
     icon: 'agent',
     path: 'src/app/AgentShell.tsx',
     detail:
-      '整体布局：左栏是唯一的导航（主功能区：新对话 / 图书馆 / 笔记 / 插件 / Skills，其下是历史对话列表，底部是连接状态与设置），右主区是一页内容。窄屏（<820px）左栏收成抽屉。历史记录相对主项缩进（文字与主项文字同一条竖线）；**正在运行的会话显示 DSH 同款脉冲点**（8px 圆点 · 1s ease-in-out 交替，运行状态活在模块级所以切页也在）；删除会话需二次确认（shadcn Dialog，见 `src/platform/ui/confirm-dialog.tsx`）。',
+      '整体布局：左栏是唯一的导航（主功能区：新对话 / 图书馆 / 笔记 / 插件 / Skills，其下是历史对话列表，底部是连接状态与设置），右主区是一页内容，最右侧由壳层挂载唯一的书籍属性栏，对话引用与图书馆单选 / 多选共用。窄屏（<820px）左栏收成抽屉。历史记录相对主项缩进（文字与主项文字同一条竖线）；**正在运行的会话显示 DSH 同款脉冲点**（8px 圆点 · 1s ease-in-out 交替，运行状态活在模块级所以切页也在）；删除会话需二次确认（shadcn Dialog，见 `src/platform/ui/confirm-dialog.tsx`）。',
     contract: '#/',
   },
   {
@@ -59,7 +59,7 @@ export const appNodes: ArchNode[] = [
     icon: 'book',
     path: 'src/modules/library/HomePage.tsx',
     detail:
-      '书籍管理主体页面：页头（藏书统计 / 数据备份 / 纸墨主题）→ 工具栏（搜索、筛选、排序、分组、四种视图）→ 列表，选中书籍时右侧出现属性栏。左栏分类已移除，筛选能力收进工具栏。',
+      '书籍管理主体页面：页头（藏书统计 / 数据备份 / 纸墨主题）→ 工具栏（搜索、筛选、排序、分组、四种视图）→ 列表，选中书籍时更新壳层共享属性栏，页内不再重复挂载；多选仍支持批量编辑。左栏分类已移除，筛选能力收进工具栏。',
     contract: '#/library',
   },
   {
@@ -162,7 +162,7 @@ export const convNodes: ArchNode[] = [
     icon: 'book',
     path: 'src/modules/chat/BookRef.tsx · src/modules/chat/mentions.ts',
     detail:
-      '对话里的书籍实体：正文内联芯片与输入框镜像层芯片同一套外观（无底色、加粗 + 结构蓝，书名完整不省略）。输入框保留真实 textarea，文字透明、下层镜像层按 canvas 实测 token 宽度钉住芯片宽度，因此换行与光标始终对齐；`@《书名》` 作为整体删除，退格命中即整块消失。点击芯片不跳页，而是在最右侧打开书籍属性栏。助手回答里模型自然写出的《书名》由 BookMention 判定（解析逐级放宽：精确 → 归一化 → 主标题 → 包含关系，歧义保持原文）：命中书库才渲染成**更大的卡片**（封面 + 书名 + 作者·分类 + 格式/进度/评分/批注数），查不到则保持原文；表格单元格里降级为紧凑芯片。',
+      '对话里的书籍实体：正文内联芯片与输入框镜像层芯片同一套外观（无底色、加粗 + 结构蓝，书名完整不省略）。输入框保留真实 textarea，文字透明、下层镜像层按 canvas 实测 token 宽度钉住芯片宽度，因此换行与光标始终对齐；`@《书名》` 作为整体删除，退格命中即整块消失。点击芯片不跳页，而是更新最右侧的共享书籍属性栏，与图书馆选择共用同一个实例。助手回答里模型自然写出的《书名》由 BookMention 判定（解析逐级放宽：精确 → 归一化 → 主标题 → 包含关系，歧义保持原文）：命中书库才渲染成**更大的卡片**（封面 + 书名 + 作者·分类 + 格式/进度/评分/批注数），查不到则保持原文；表格单元格里降级为紧凑芯片。',
     contract: 'parseMentions / insertMention / resolveMentions / deleteTokenByKey',
     tags: ['@ 引用', '镜像层对齐'],
   },
@@ -259,7 +259,7 @@ export const pluginNodes: ArchNode[] = [
     kind: 'plugin',
     icon: 'reader',
     path: 'src/modules/reading/reader',
-    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；划词高亮、批注定位都在这里发生。',
+    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；EPUB / 文本默认横向单页翻页，可切换纵向滚动并记住偏好；支持按钮、方向键、触屏滑动。分页随字号 / 宽度重排，目录与批注跳转按当前模式定位，进度回写书库。',
     contract: 'registerReader({ kind, name, component })',
     tags: ['论文', '文章', '书章', 'fallback'],
   },
@@ -270,7 +270,7 @@ export const pluginNodes: ArchNode[] = [
     kind: 'plugin',
     icon: 'outline',
     path: 'src/modules/reading/toc',
-    detail: '挂在阅读页 left 插槽（阅读页唯一的返回入口就在它的标题左侧）。列出当前书籍的章节大纲，点击跳转正文；与已移除的「大纲」面板读同一份 outline，因此只保留这一个。',
+    detail: '挂在阅读页 left 插槽（阅读页唯一的返回入口就在它的标题左侧）。列出当前书籍的章节大纲，横向模式跳到目标页，纵向模式滚到目标段落；与已移除的「大纲」面板读同一份 outline，因此只保留这一个。',
     contract: 'registerPanel({ id: "toc", slot: "left" })',
   },
   {
@@ -494,7 +494,7 @@ export const runtimeNodes: ArchNode[] = [
     icon: 'command',
     path: 'server/dsh-bridge.mjs',
     detail:
-      '浏览器不能拉进程也不能收推送，故由 Node 桥代劳：维护独立 DSH_HOME 与独立 API Key；一条 SSE 下行承担工具调用与会话事件，上行是普通 POST。附带 SHUAN_DSH_STUB=1 的冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮，含一次真实工具调用）。',
+      '浏览器不能拉进程也不能收推送，故由 Node 桥代劳；npm start 同时管理前端和桥的启动与退出：维护独立 DSH_HOME 与独立 API Key；一条 SSE 下行承担工具调用与会话事件，上行是普通 POST。附带 SHUAN_DSH_STUB=1 的冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮，含一次真实工具调用）。',
     contract: 'GET /health · GET|POST /config · POST /api/prompt · GET /api/usage · GET /api/stream · POST /tool-call · POST /api/tool-result',
     tags: ['127.0.0.1:8790', 'API v3'],
   },
@@ -518,7 +518,7 @@ export const runtimeNodes: ArchNode[] = [
     icon: 'agent',
     path: 'agent/dsh-home',
     detail:
-      '华安背后的模型运行时：以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。会话工作目录是另一回事，默认在仓库之外（~/.shuan/workspace）——放在仓库内会让 DSH 顺 .git 找到仓库根的 AGENTS.md 并每轮注入。',
+      '华安背后的模型运行时：程序由项目依赖固定版本安装，不读取个人 npx 缓存；以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。会话工作目录是另一回事，默认在仓库之外按项目真实路径隔离（家目录 .shuan/workspaces 下）——放在仓库内会让 DSH 顺 .git 找到仓库根的 AGENTS.md 并每轮注入。',
     contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入子进程 · --patch server/shuan.patch.yml',
     tags: ['0.1.2-rc.1', '独立运行时'],
   },
@@ -834,13 +834,13 @@ export const stackNodes: ArchNode[] = [
     'IndexedDB 轻封装：书库快照与浏览偏好的持久化（library / library:prefs / library:shelf / sessions / session:<id>:events），含旧 localStorage 自动迁移；写失败会回传布尔值，界面据此显示「未保存」角标。',
     { path: 'src/platform/storage/kv.ts', contract: 'loadLibrarySnapshot() / saveLibrarySnapshot() / loadKey / saveKey' }),
   stack('localstorage', '存储', 'localStorage', 'Web Storage', 'store', '原生',
-    '仅存轻量偏好：主题（纸 / 墨）、阅读页字号与宽度、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体都在 IndexedDB。',
+    '仅存轻量偏好：主题（纸 / 墨）、阅读页字号、宽度与翻页模式、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体都在 IndexedDB。',
     { path: 'src/platform/' }),
 
   // Agent 与 DSH
   stack('dsh', 'Agent 与 DSH', 'DeepSeek Harness', '@deepseek-ai/dsh', 'agent', '0.1.2-rc.1',
-    '华安背后的模型运行时，以**常驻会话**方式服务（`--profile sdk`：stdio JSON-RPC，一个进程服务所有会话，同一个 sessionId 续在同一 agent 上）。以**独立 DSH_HOME**（agent/dsh-home）运行，模型与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时提供真实用量与会话标题。',
-    { path: 'npx @deepseek-ai/dsh --profile sdk --patch server/shuan.patch.yml', tags: ['独立运行时', '常驻会话'], contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入' }),
+    '由项目固定版本依赖提供的模型运行时，不扫描个人缓存，以**常驻会话**方式服务（`--profile sdk`：stdio JSON-RPC，一个进程服务所有会话，同一个 sessionId 续在同一 agent 上）。以**独立 DSH_HOME**（agent/dsh-home）运行，模型与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时提供真实用量与会话标题。',
+    { path: 'server/dsh-paths.mjs', tags: ['独立运行时', '常驻会话'], contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入' }),
   stack('bridge', 'Agent 与 DSH', '本地桥', 'server/dsh-bridge.mjs', 'command', '本项目',
     'Node 本地桥：浏览器不能拉进程也不能收推送，故由它代劳。一条 **SSE 下行**承担工具调用与会话事件，上行是普通 POST；用量按 sessionId 从 DSH 投影缓存精确读。附 `SHUAN_DSH_STUB=1` 冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮）。',
     { path: 'server/dsh-bridge.mjs', contract: 'GET /health · GET|POST /config · POST /api/prompt · GET /api/usage · GET /api/stream · POST /tool-call · POST /api/tool-result', tags: ['127.0.0.1:8790', 'API v3'] }),
@@ -851,7 +851,7 @@ export const stackNodes: ArchNode[] = [
     '常驻 `dsh --profile sdk` 子进程 + 手写 ND-JSON 协议层（initialize / session/prompt / shutdown + session.event / session.status 通知）：书案的会话 id 直接当 DSH 的 sessionId，多轮记忆由此而来；一轮的结束以 turn/end 为准。',
     { path: 'server/dsh-runtime.mjs', tags: ['常驻', '多轮记忆'], contract: 'runtime.prompt(sessionId, text)' }),
   stack('deepseek-key', 'Agent 与 DSH', '独立 API Key', 'DEEPSEEK_API_KEY', 'agent', '—',
-    '桥写入独立运行目录 _shuan.json（0600）并以环境变量注入子进程；不落浏览器、不回传接口。',
+    '桥使用独立运行目录 _shuan.json（0600）或 SHUAN_DEEPSEEK_API_KEY，再注入子进程；不读取个人通用 Key；不落浏览器、不回传接口。',
     { tags: ['密钥隔离'] }),
 
   // 字体与工程验证
@@ -898,7 +898,7 @@ export const flows: Flow[] = [
       { label: '建议落地', en: 'propose_actions → 信任档' },
       { label: '撤销', en: 'inverse action' },
     ],
-    note: '一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在浏览器（书库数据在 IndexedDB），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
+    note: '桥从项目依赖启动固定版本 DSH，使用项目独立配置和工作目录。一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在浏览器（书库数据在 IndexedDB），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
   },
   {
     id: 'usage-flow',
@@ -927,7 +927,7 @@ export const flows: Flow[] = [
       { label: '批注面板', en: 'NotesPanel（笔记页仍为占位）' },
       { label: '华安可见', en: 'notes.list' },
     ],
-    note: '统一内容模型 → 阅读器渲染 → 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
+    note: '统一内容模型 → 按阅读偏好横向分页（默认）或纵向滚动、目录 / 批注共用定位入口 → 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
   },
   {
     id: 'library-flow',

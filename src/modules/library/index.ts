@@ -29,7 +29,7 @@ export {
   useSelectedBooks,
   useLibraryStats,
   useActiveQuery,
-  useInspectBookId,
+  useInspectBookIds,
   useBook,
   shallowEqual,
   // 迁移期兼容的全量订阅

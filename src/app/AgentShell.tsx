@@ -11,7 +11,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { getRunningSessionId, subscribeRunning, useSession } from '@/modules/chat'
-import { useInspectBookId, useLibraryActions } from '@/modules/library'
+import { useInspectBookIds, useLibraryActions } from '@/modules/library'
 import { Inspector } from '@/modules/library'
 import { navigate } from '@/platform/router'
 import { checkDshHealth } from '@/modules/agent'
@@ -199,11 +199,11 @@ function Rail({
   )
 }
 
-/** 对话右侧：书籍属性栏（复用图书馆的属性页 Inspector） */
-function InspectPane({ id, onClose }: { id: string; onClose: () => void }) {
+/** 全局唯一的书籍属性栏：对话引用与图书馆选择共用 */
+function InspectPane({ ids, onClose }: { ids: string[]; onClose: () => void }) {
   return (
-    <aside className={s.inspectPane}>
-      <Inspector bookIds={[id]} onClose={onClose} />
+    <aside className={s.inspectPane} aria-label="书籍属性">
+      <Inspector bookIds={ids} onClose={onClose} />
     </aside>
   )
 }
@@ -223,7 +223,7 @@ export function AgentShell({
   useRenderProbe('agentShell')
   const [dshOk, setDshOk] = useState(false)
   const [railOpen, setRailOpen] = useState(false)
-  const inspectId = useInspectBookId()
+  const inspectIds = useInspectBookIds()
   const { dispatch: libDispatch } = useLibraryActions()
 
   useEffect(() => {
@@ -261,9 +261,9 @@ export function AgentShell({
       </main>
 
       {/* 书籍属性栏固定在壳层最右侧 */}
-      {inspectId && (
+      {inspectIds.length > 0 && (
         <InspectPane
-          id={inspectId}
+          ids={inspectIds}
           onClose={() => libDispatch({ type: 'inspect-book', id: null })}
         />
       )}

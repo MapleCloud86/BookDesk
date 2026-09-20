@@ -1,0 +1,106 @@
+/* 横向阅读回归：复用导航验收自启服务与隔离数据。 */
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+export async function verifyReader(page, url) {
+  await page.waitForTimeout(250)
+  await page.evaluate(async () => {
+    localStorage.setItem('shuan.reader', JSON.stringify({ fontScale: 1, width: null }))
+    const { loadLibrarySnapshot, saveLibrarySnapshot } = await import('/src/modules/library/storage.ts')
+    const snapshot = await loadLibrarySnapshot()
+    const block = snapshot.books.find((book) => book.id === 'doc-paper').blocks.filter((block) => block.type === 'paragraph').at(-1)
+    snapshot.annotations.push({ id: 'verify-reader-note', documentId: 'doc-paper', blockId: block.id, quote: block.text.slice(0, 18), note: '定位验证', color: 'accent', createdAt: Date.now() })
+    await saveLibrarySnapshot(snapshot)
+  })
+  await page.goto(`${url}#/read/doc-paper`)
+  await page.reload()
+  const viewport = page.locator('[data-reader-viewport]')
+  await viewport.waitFor()
+  assert.equal(await viewport.getAttribute('data-mode'), 'paged', '旧偏好未指定模式时默认横向')
+  const next = page.getByRole('button', { name: '下一页', exact: true })
+  const prev = page.getByRole('button', { name: '上一页', exact: true })
+  await page.waitForFunction(() => Number(document.querySelector('[data-reader-viewport]')?.getAttribute('data-pages')) > 1)
+  await next.click()
+  await page.waitForFunction(() => Number(document.querySelector('[data-reader-viewport]')?.getAttribute('data-page')) > 0)
+  assert.ok(await viewport.evaluate((el) => el.scrollLeft > 0 && el.scrollTop === 0))
+  await viewport.focus()
+  const before = Number(await viewport.getAttribute('data-page'))
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction((before) => Number(document.querySelector('[data-reader-viewport]')?.getAttribute('data-page')) === before + 1, before)
+  await prev.click()
+  await page.waitForFunction((before) => Number(document.querySelector('[data-reader-viewport]')?.getAttribute('data-page')) === before, before)
+  const anchor = await viewport.evaluate((el) => {
+    const bounds = el.getBoundingClientRect()
+    return [...el.querySelectorAll('[data-block-id]')].find((block) => [...block.getClientRects()].some((r) => r.left >= bounds.left - 1 && r.left < bounds.right && r.bottom > bounds.top))?.getAttribute('data-block-id')
+  })
+  await page.getByLabel('阅读模式', { exact: true }).selectOption('scroll')
+  assert.equal(await viewport.getAttribute('data-mode'), 'scroll')
+  assert.ok(await viewport.evaluate((el, id) => {
+    const block = [...el.querySelectorAll('[data-block-id]')].find((b) => b.getAttribute('data-block-id') === id)
+    const rect = block?.getBoundingClientRect()
+    const bounds = el.getBoundingClientRect()
+    return rect && rect.bottom > bounds.top && rect.top < bounds.bottom
+  }, anchor), '切换模式保留当前段落')
+  await page.reload()
+  await viewport.waitFor()
+  assert.equal(await viewport.getAttribute('data-mode'), 'scroll', '阅读模式刷新后保留')
+  await page.getByLabel('阅读模式', { exact: true }).selectOption('paged')
+  const toc = page.locator('nav button[data-block-id]').last()
+  const target = await toc.getAttribute('data-block-id')
+  await toc.click()
+  await page.waitForFunction((id) => {
+    const viewport = document.querySelector('[data-reader-viewport]')
+    const block = [...document.querySelectorAll('article [data-block-id]')].find((el) => el.getAttribute('data-block-id') === id)
+    if (!viewport || !block) return false
+    const bounds = viewport.getBoundingClientRect()
+    return [...block.getClientRects()].some((rect) => rect.left >= bounds.left - 2 && rect.left < bounds.right)
+  }, target, { timeout: 5000 }).catch(async (error) => {
+    console.log(await viewport.evaluate((el, id) => ({ page: el.dataset.page, pages: el.dataset.pages, left: el.scrollLeft, width: el.clientWidth, scrollWidth: el.scrollWidth, bounds: el.getBoundingClientRect().toJSON(), target: [...el.querySelectorAll('[data-block-id]')].find((b) => b.getAttribute('data-block-id') === id)?.getBoundingClientRect().toJSON() }), target))
+    await page.screenshot({ path: join(tmpdir(), 'bookdesk-horizontal-reader.png') })
+    throw error
+  })
+  await page.getByRole('button', { name: '放大字号', exact: true }).click()
+  assert.equal(await viewport.getAttribute('data-mode'), 'paged')
+  await viewport.focus()
+  await page.keyboard.press('End')
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-reader-viewport]')
+    return Number(el?.getAttribute('data-page')) === Number(el?.getAttribute('data-pages')) - 1
+  })
+  assert.equal(await next.isDisabled(), true)
+  await page.keyboard.press('Home')
+  await page.waitForFunction(() => document.querySelector('[data-reader-viewport]')?.getAttribute('data-page') === '0')
+  assert.equal(await prev.isDisabled(), true)
+  await page.getByTitle('定位到正文', { exact: true }).click()
+  await page.waitForFunction(() => {
+    const mark = document.querySelector('[data-ann-id="verify-reader-note"]')
+    const viewport = document.querySelector('[data-reader-viewport]')
+    if (!mark || !viewport) return false
+    const bounds = viewport.getBoundingClientRect()
+    return [...mark.getClientRects()].some((r) => r.left >= bounds.left - 1 && r.left < bounds.right)
+  })
+  const notePage = await viewport.getAttribute('data-page')
+  await page.getByPlaceholder('写下你的想法…').focus()
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await viewport.getAttribute('data-page'), notePage, '编辑批注不抢占方向键')
+  await viewport.focus()
+  await page.keyboard.press('Home')
+  await page.waitForFunction(() => document.querySelector('[data-reader-viewport]')?.getAttribute('data-page') === '0')
+  await viewport.evaluate((el) => {
+    const start = new Touch({ identifier: 1, target: el, clientX: 300, clientY: 200 })
+    const end = new Touch({ identifier: 1, target: el, clientX: 180, clientY: 200 })
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [start], bubbles: true }))
+    el.dispatchEvent(new TouchEvent('touchend', { changedTouches: [end], bubbles: true }))
+  })
+  await page.waitForFunction(() => document.querySelector('[data-reader-viewport]')?.getAttribute('data-page') === '1')
+  await page.getByRole('button', { name: '专注阅读', exact: true }).click()
+  await page.setViewportSize({ width: 900, height: 700 })
+  await page.waitForTimeout(300)
+  assert.ok(await viewport.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), '横向模式不得出现纵向溢出')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: '退出专注', exact: true }).click()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: join(tmpdir(), 'bookdesk-horizontal-reader.png') })
+  console.log('✓ 横向阅读：默认模式、翻页 / 键盘 / 滑动、模式与段落位置、目录 / 批注定位、字号 / 窗口重排、首尾边界')
+}

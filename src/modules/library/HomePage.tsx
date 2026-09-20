@@ -7,11 +7,9 @@ import {
   useLibrarySelector,
   useLibraryStats,
   useLibraryStatus,
-  useSelectedBooks,
 } from './store'
 import { useTheme } from '@/platform/theme'
 import { Toolbar as ToolbarBase } from './Toolbar'
-import { Inspector as InspectorBase } from './Inspector'
 import { ImportDialog as ImportDialogBase } from './ImportDialog'
 import { TableView as TableViewBase, ListView as ListViewBase, CardView as CardViewBase } from './views'
 import { Button } from '@/platform/ui/button'
@@ -35,15 +33,14 @@ const ShelfView = lazy(() => import('./ShelfView').then((m) => ({ default: m.She
 /* 重子组件一律 memo：它们各自通过细粒度 hooks 订阅自己需要的切片，
    父组件（首页）重渲染时不再连带它们重渲染。 */
 const Toolbar = memo(ToolbarBase)
-const Inspector = memo(InspectorBase)
 const TableView = memo(TableViewBase)
 const ListView = memo(ListViewBase)
 const CardView = memo(CardViewBase)
 const ImportDialog = memo(ImportDialogBase)
 
 /* ============================================================
-   首页 · 书籍管理（三列布局）
-   左：分类　中：列表视图　右：属性（选中时显示）
+   首页 · 书籍管理
+   页内只负责工具栏与列表；书籍属性统一由应用壳层承载
    ============================================================ */
 
 export function HomePage() {
@@ -52,7 +49,6 @@ export function HomePage() {
   const { dispatch, getState } = useLibraryActions()
   const { persistError } = useLibraryStatus()
   const visibleCount = useLibrarySelector((s) => selectVisible(s).books.length)
-  const selectedBooks = useSelectedBooks()
   const stats = useLibraryStats()
   const view = useLibrarySelector((s) => s.view)
   const [theme, toggleTheme] = useTheme()
@@ -219,18 +215,6 @@ export function HomePage() {
             </div>
           </div>
         </div>
-
-        {selectedBooks.length > 0 && (
-          <aside className={s.right}>
-            <div className={s.rightHead}>
-              属性
-              <span className={s.tabBadge}>{selectedBooks.length}</span>
-            </div>
-            <div className={s.rightBody}>
-              <Inspector />
-            </div>
-          </aside>
-        )}
       </div>
 
       {/* 常驻挂载：开关由 ImportDialog 自己订阅，首页不因此重渲染 */}

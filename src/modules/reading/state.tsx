@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { Theme, WorkbenchDocument } from '@/platform/contracts'
 import { getTheme, setTheme } from '@/platform/theme'
-import { clampWidth, loadReaderPrefs, saveReaderPrefs } from '@/platform/prefs'
+import { clampWidth, loadReaderPrefs, saveReaderPrefs, type ReadingMode } from '@/platform/prefs'
 
 /* ============================================================
    书案 · 运行时状态
@@ -19,6 +19,7 @@ export interface WorkbenchState {
   activeDocumentId: string | null
   theme: Theme
   fontScale: number
+  readingMode: ReadingMode
   /** 正文栏宽度偏好（px；null = 按容器自适应） */
   readerWidth: number | null
   commandOpen: boolean
@@ -40,6 +41,7 @@ export type WorkbenchAction =
   | { type: 'jump-to-annotation'; id: string }
   | { type: 'set-theme'; theme: Theme }
   | { type: 'set-font-scale'; scale: number }
+  | { type: 'set-reading-mode'; mode: ReadingMode }
   | { type: 'set-reader-width'; width: number | null }
   | { type: 'toggle-command'; open?: boolean }
   | { type: 'toggle-left'; open?: boolean }
@@ -61,6 +63,8 @@ function reducer(state: WorkbenchState, action: WorkbenchAction): WorkbenchState
       return { ...state, theme: action.theme }
     case 'set-font-scale':
       return { ...state, fontScale: action.scale }
+    case 'set-reading-mode':
+      return { ...state, readingMode: action.mode }
     case 'set-reader-width':
       return {
         ...state,
@@ -107,6 +111,7 @@ export function WorkbenchProvider({
       activeDocumentId: documents[0]?.id ?? null,
       theme: getTheme(),
       fontScale: loadReaderPrefs().fontScale,
+      readingMode: loadReaderPrefs().mode,
       readerWidth: loadReaderPrefs().width,
       commandOpen: false,
       leftOpen: true,
@@ -127,8 +132,8 @@ export function WorkbenchProvider({
 
   // 阅读偏好（字号 / 正文宽度）本地记忆
   useEffect(() => {
-    saveReaderPrefs({ fontScale: state.fontScale, width: state.readerWidth })
-  }, [state.fontScale, state.readerWidth])
+    saveReaderPrefs({ fontScale: state.fontScale, width: state.readerWidth, mode: state.readingMode })
+  }, [state.fontScale, state.readerWidth, state.readingMode])
 
   const activeDocument =
     state.documents.find((d) => d.id === state.activeDocumentId) ?? null

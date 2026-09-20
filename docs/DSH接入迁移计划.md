@@ -402,6 +402,14 @@ M2 把工具的**执行体**留在浏览器、**模型侧契约**搬到 MCP 服�
 - 要加**动书案数据**的能力（数据在浏览器 IndexedDB，外部进程够不到）→ 才需要内部注册表（架构页 `ext-tool` 那条规划）。
 - **暂不做**完整插件体系（ToolRegistry / ActionRegistry / EventHookRegistry）：目前唯一注册者是书案自己；写动作的封闭联合背后是可撤销的反向动作语义，插件化成本远高于工具。**触发条件**：出现第二个提供方（插件包 / 企业定制 / 另一个前端）。
 
+### 项目独立 DSH 的落地偏差（2026-09-20）
+
+- 程序改由项目依赖安装，固定 @deepseek-ai/dsh 0.1.2-rc.1；不再扫描 npx 缓存，SHUAN_DSH_BIN 仅为显式覆盖。
+- DSH_HOME 保持原 agent/dsh-home；workspace 默认变成家目录 .shuan/workspaces 下的项目路径摘要目录。旧共享 workspace 不搬动，书案 IndexedDB 不变；可显式指定旧目录，但跨桥重启的模型记忆仍是原有 SDK 限制。
+- Key 优先来自书案配置，其次 SHUAN_DEEPSEEK_API_KEY；不再继承个人 DEEPSEEK_API_KEY。
+- npm start 同时启动前端与桥并负责退出；开发时需要桥自动重启仍使用 npm run agent 配合 npm run dev。
+- 首次 SDK profile 初始化仍需网络；未将 DSH 源码或模型服务复制进仓库。
+
 ### 9.6 之后还没做的（明确不在 M1–M4 范围）
 
 - **跨桥重启丢上下文**：SDK 服务不读持久历史；要跨重启恢复只有 ACP 的 `session/resume`（M5）。

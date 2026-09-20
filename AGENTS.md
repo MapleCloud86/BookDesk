@@ -26,10 +26,12 @@
 | 改了什么 | 跑什么 |
 | --- | --- |
 | 任何改动 | `npm run check`（模块边界 R1–R10）· `npm run build`（含 check + tsc） |
-| 前端路由 / hook / 组件 | `npm run verify:nav`（需先起 `npm run dev`） |
+| 前端路由 / hook / 组件 | `npm run verify:nav`（脚本自行起服务） |
+| 启动 / DSH 安装与隔离 | `npm run verify:runtime`（自行启动服务，验证路径隔离、端口冲突与退出） |
 | 桥 / 常驻会话 / MCP / 覆盖层 | `npm run verify:bridge`（零额度：临时 DSH_HOME + 假 Key，自己起桥） |
 | 会话事件映射（DSH 事件形状） | `npm run verify:events`（纯函数，不需要起服务） |
 | 导入器（EPUB / PDF） | `npm run verify:epub` |
+| 整体启动 | `npm start`（同时管理前端与桥，任一退出会停止另一服务） |
 | 改完想手工试 | `npm run agent`（含 `--watch`，改桥代码自动重启）+ `npm run dev` |
 
 两条硬要求：
