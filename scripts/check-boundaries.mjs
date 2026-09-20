@@ -24,6 +24,7 @@
    用法：node scripts/check-boundaries.mjs   （发现问题时以非零码退出）
    ============================================================ */
 
+import { checkVendoredDsh } from './vendor-dsh-check.mjs'
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, dirname, resolve, basename } from 'node:path'
 
@@ -426,6 +427,13 @@ for (const e of EXCEPTIONS) console.log(`  ⚠ 迁移期豁免 ${e.from} → ${e
 console.log(`  动作白名单：TS ${scopeKinds.length} 个 / MCP ${mcpKinds.length} 个（一致）`)
 console.log(`  工具契约：书案只读 ${tsToolNames.length} 个 / MCP ${mcpToolNames.length} 个（含写动作 ${MCP_ONLY_TOOLS.join('、')}）`)
 console.log(`  文档数字：节点 ${realCounts.nodes} · 层 ${realCounts.layers} · 技术栈 ${realCounts.stack} · 链路 ${realCounts.flows} · 规则 R1–R${realCounts.ruleMax}`)
+try {
+  const vendor = checkVendoredDsh(ROOT)
+  violations.push(...vendor.errors.map((message) => `R8 DSH 内置依赖：${message}`))
+  console.log(`  内置 DSH：${vendor.count} 个组件，源码校验与本地依赖来源一致`)
+} catch (error) {
+  violations.push(`R8 DSH 内置依赖检查失败：${error.message}`)
+}
 if (violations.length) {
   console.error(`\n✗ 发现 ${violations.length} 处违规：`)
   for (const v of violations) console.error('  - ' + v)

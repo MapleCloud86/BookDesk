@@ -402,6 +402,13 @@ M2 把工具的**执行体**留在浏览器、**模型侧契约**搬到 MCP 服�
 - 要加**动书案数据**的能力（数据在浏览器 IndexedDB，外部进程够不到）→ 才需要内部注册表（架构页 `ext-tool` 那条规划）。
 - **暂不做**完整插件体系（ToolRegistry / ActionRegistry / EventHookRegistry）：目前唯一注册者是书案自己；写动作的封闭联合背后是可撤销的反向动作语义，插件化成本远高于工具。**触发条件**：出现第二个提供方（插件包 / 企业定制 / 另一个前端）。
 
+### DSH 程序随仓库发布（2026-09-20）
+
+- 先前只有锁定版本依赖；现将 DSH 与 DeepSeek 组件的原始 npm 发布文件纳入 vendor/dsh，保留每包许可证与校验清单。
+- 所有 DeepSeek 包均从仓库内 file 依赖安装，`.npmrc` 使用 install-links；通用第三方依赖仍需 npm 安装，模型服务仍需联网。
+- 空目录 / 空 npm 缓存且 DeepSeek registry 不可用时，npm ci 与 SDK/MCP 桥验收必须通过（npm run verify:vendor）。默认 SDK profile 的初始化只链接已有组件，不另下 DSH。
+- Key、个人配置和会话继续保留在忽略的运行目录内。
+
 ### 项目独立 DSH 的落地偏差（2026-09-20）
 
 - 程序改由项目依赖安装，固定 @deepseek-ai/dsh 0.1.2-rc.1；不再扫描 npx 缓存，SHUAN_DSH_BIN 仅为显式覆盖。

@@ -518,7 +518,7 @@ export const runtimeNodes: ArchNode[] = [
     icon: 'agent',
     path: 'agent/dsh-home',
     detail:
-      '华安背后的模型运行时：程序由项目依赖固定版本安装，不读取个人 npx 缓存；以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。会话工作目录是另一回事，默认在仓库之外按项目真实路径隔离（家目录 .shuan/workspaces 下）——放在仓库内会让 DSH 顺 .git 找到仓库根的 AGENTS.md 并每轮注入。',
+      '华安背后的模型运行时：程序与 DeepSeek 组件发布代码内置于 vendor/dsh，由本地依赖安装，不读取个人 npx 缓存；以独立 DSH_HOME 运行（默认 agent/dsh-home），模型、推理档与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时是真实用量与标题的来源。会话工作目录是另一回事，默认在仓库之外按项目真实路径隔离（家目录 .shuan/workspaces 下）——放在仓库内会让 DSH 顺 .git 找到仓库根的 AGENTS.md 并每轮注入。',
     contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入子进程 · --patch server/shuan.patch.yml',
     tags: ['0.1.2-rc.1', '独立运行时'],
   },
@@ -839,7 +839,7 @@ export const stackNodes: ArchNode[] = [
 
   // Agent 与 DSH
   stack('dsh', 'Agent 与 DSH', 'DeepSeek Harness', '@deepseek-ai/dsh', 'agent', '0.1.2-rc.1',
-    '由项目固定版本依赖提供的模型运行时，不扫描个人缓存，以**常驻会话**方式服务（`--profile sdk`：stdio JSON-RPC，一个进程服务所有会话，同一个 sessionId 续在同一 agent 上）。以**独立 DSH_HOME**（agent/dsh-home）运行，模型与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时提供真实用量与会话标题。',
+    '由仓库内 vendor/dsh 发布代码安装的模型运行时，不下载 DeepSeek 包、不扫描个人缓存，以**常驻会话**方式服务（`--profile sdk`：stdio JSON-RPC，一个进程服务所有会话，同一个 sessionId 续在同一 agent 上）。以**独立 DSH_HOME**（agent/dsh-home）运行，模型与独立 API Key 由书案配置，与全局 ~/.dsh 解耦；原生工具行由覆盖层关闭，工具全部来自书案的 MCP 服务器。会话日志与投影缓存同时提供真实用量与会话标题。',
     { path: 'server/dsh-paths.mjs', tags: ['独立运行时', '常驻会话'], contract: 'DSH_HOME + DEEPSEEK_API_KEY 注入' }),
   stack('bridge', 'Agent 与 DSH', '本地桥', 'server/dsh-bridge.mjs', 'command', '本项目',
     'Node 本地桥：浏览器不能拉进程也不能收推送，故由它代劳。一条 **SSE 下行**承担工具调用与会话事件，上行是普通 POST；用量按 sessionId 从 DSH 投影缓存精确读。附 `SHUAN_DSH_STUB=1` 冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮）。',
@@ -898,7 +898,7 @@ export const flows: Flow[] = [
       { label: '建议落地', en: 'propose_actions → 信任档' },
       { label: '撤销', en: 'inverse action' },
     ],
-    note: '桥从项目依赖启动固定版本 DSH，使用项目独立配置和工作目录。一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在浏览器（书库数据在 IndexedDB），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
+    note: '桥从仓库内发布代码安装的项目依赖启动固定版本 DSH，使用项目独立配置和工作目录。一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在浏览器（书库数据在 IndexedDB），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
   },
   {
     id: 'usage-flow',

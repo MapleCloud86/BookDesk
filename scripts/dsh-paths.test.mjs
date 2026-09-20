@@ -8,8 +8,10 @@ import { PROJECT_ROOT, resolveDshPaths } from '../server/dsh-paths.mjs'
 
 test('安装版本与项目声明和 lockfile 一致，依赖不使用浮动范围', () => {
   const read = (name) => JSON.parse(readFileSync(join(PROJECT_ROOT, name), 'utf8'))
-  const declared = read('package.json').dependencies['@deepseek-ai/dsh']
-  assert.match(declared, /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/)
+  const source = read('package.json').dependencies['@deepseek-ai/dsh']
+  assert.equal(source, 'file:vendor/dsh/packages/dsh')
+  const declared = read('vendor/dsh/packages/dsh/package.json').version
+  assert.equal(read('package-lock.json').packages['node_modules/@deepseek-ai/dsh'].resolved, source)
   assert.equal(read('package-lock.json').packages['node_modules/@deepseek-ai/dsh'].version, declared)
   assert.equal(read('node_modules/@deepseek-ai/dsh/package.json').version, declared)
 })

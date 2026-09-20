@@ -11,7 +11,7 @@
 ## 快速开始
 
 ```bash
-npm ci             # 安装锁定版本（包含 DSH）
+npm ci             # 安装依赖（DSH 从仓库内文件安装）
 npm start          # 同时启动前端与本地桥（http://localhost:5173）
 npm run dev        # 仅前端开发服务器（默认 http://localhost:5173）
 npm run build      # 类型检查 + 模块边界与文档守卫 + 生产构建
@@ -505,7 +505,7 @@ scripts/        守卫与验收脚本
 
 ## 接入真实 DeepSeek Harness
 
-项目将 `@deepseek-ai/dsh` 固定为 `0.1.2-rc.1`，由 `package-lock.json` 锁定依赖；不需要预装 DSH，不再扫描个人 npx 缓存。`npm start` 同时启动前端和本地桥；如已单独启动前端，可只运行桥：
+项目已将 DSH `0.1.2-rc.1` 及其 DeepSeek 组件的原始发布代码提交到 [`vendor/dsh`](vendor/dsh/README.md)，克隆仓库即包含程序。`npm ci` 从这些本地文件安装 DSH，通用第三方依赖仍通过 npm 安装；不需要预装或另行下载 DSH，不扫描个人 npx 缓存。`npm start` 同时启动前端和本地桥；如已单独启动前端，可只运行桥：
 
 ```bash
 npm run agent                     # 启动本地桥：http://127.0.0.1:8790（含 --watch：改桥代码自动重启）
@@ -517,7 +517,9 @@ npm run agent                     # 启动本地桥：http://127.0.0.1:8790（�
 
 会话的**工作目录**与运行目录是两回事，默认在家目录的 `.shuan/workspaces/` 下，以项目真实路径的摘要作为子目录名（不同项目互相隔离）：DSH 会「从项目根目录到工作目录」逐层找 `AGENTS.md` 注入上下文，工作目录若落在本仓库内，每一轮读书对话都会收到一份《书案 · 开发规范》——白烧上下文，而且它会作为消息混进对话与轨迹。
 
-旧版共享工作目录的数据不会搬动或删除；需要沿用旧目录时可显式设置 `SHUAN_DSH_WORKSPACE`。更换工作目录会改变 DSH 日志分组，书案浏览器中的历史保留。首次初始化 SDK profile 仍需要网络；模型调用仍需要 API Key。
+旧版共享工作目录的数据不会搬动或删除；需要沿用旧目录时可显式设置 `SHUAN_DSH_WORKSPACE`。更换工作目录会改变 DSH 日志分组，书案浏览器中的历史保留。默认 SDK profile 从本地已安装组件初始化，不额外下载 DSH；模型调用仍需要网络和 API Key。
+
+维护内置发行包时，运行 `npm run verify:vendor`：脚本使用全新目录和空缓存，并禁用 DeepSeek 包的下载地址，验证安装及真实 SDK/MCP 启动。`npm run check` 会校验内置文件、许可证清单和锁文件中的本地来源。
 
 环境变量（可选；相对路径均以项目根目录为基准）：
 
