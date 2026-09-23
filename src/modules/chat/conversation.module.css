@@ -354,15 +354,7 @@
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  animation: turn-shimmer 1.8s linear infinite;
-}
-@keyframes turn-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -150% 0;
-  }
+  animation: var(--anim-sweep);
 }
 
 /* ---------------- 卡片（建议 / 自动应用 / 危险） ---------------- */

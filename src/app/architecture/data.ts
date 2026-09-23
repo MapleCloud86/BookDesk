@@ -259,9 +259,9 @@ export const pluginNodes: ArchNode[] = [
     kind: 'plugin',
     icon: 'reader',
     path: 'src/modules/reading/reader',
-    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；EPUB / 文本默认横向单页翻页，可切换纵向滚动并记住偏好；支持按钮、方向键、触屏滑动。分页随字号 / 宽度重排，目录与批注跳转按当前模式定位，进度回写书库。',
+    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；EPUB / 文本默认横向单页翻页，可切换纵向滚动并记住偏好；支持按钮、方向键、触屏滑动。分页随字号 / 宽度重排，目录与批注跳转按当前模式定位，进度回写书库。工具栏的「双语」开关把英文段落逐段补上中文对照：只翻视口附近的块、结果按原文缓存在本机、译文只读（批注始终锚定原文），译文入场后显式恢复阅读位置。',
     contract: 'registerReader({ kind, name, component })',
-    tags: ['论文', '文章', '书章', 'fallback'],
+    tags: ['论文', '文章', '书章', 'fallback', '双语对照'],
   },
   {
     id: 'toc',
@@ -695,6 +695,7 @@ export const MODULE_RULES: { id: string; text: string }[] = [
   { id: 'R8', text: '引用的路径必须真实存在：架构页节点的 path 与 README / docs / AGENTS.md 里的行内路径、npm 脚本' },
   { id: 'R9', text: '工具契约两侧一致：MCP 服务器的工具集必须与书案侧 TOOLS 逐一对应（写动作入口是显式例外）' },
   { id: 'R10', text: '数字与数据同源：文档里声明的节点 / 层 / 技术栈 / 链路 / 规则 / 动作 / 工具数量必须与 data.ts 一致' },
+  { id: 'R11', text: 'CSS Module 里的动效名必须能在本文件解析到：被改写成哈希名的动画会静默失效，跨模块共享要走令牌' },
 ]
 
 export const ARCH_MODULES: ArchModule[] = [
@@ -725,12 +726,12 @@ export const ARCH_MODULES: ArchModule[] = [
     id: 'reading',
     name: '阅读',
     en: 'modules/reading',
-    owner: '阅读工作台状态 · 阅读器注册 · 目录 / 引用面板',
+    owner: '阅读工作台状态 · 阅读器注册（含 reader/translate 双语翻译）· 目录 / 引用面板',
     port: 'modules/reading/index.ts',
     allowed: ['library', 'notes', 'platform'],
     deps: ['library（书籍与进度）', 'notes（批注类型）', 'platform'],
     detail:
-      '阅读整页的外壳（顶栏 / 双侧 dock / 状态栏）、按 kind 分发的阅读器、阅读页命令面板；对外只暴露 ReadingView 与 registerReadingPlugins()。',
+      '阅读整页的外壳（顶栏 / 双侧 dock / 状态栏）、按 kind 分发的阅读器、阅读页命令面板；reader/translate 是阅读器自己的双语翻译能力（引擎 + 可见性观察 + 本机缓存），只在本模块内用，不进端口。对外只暴露 ReadingView 与 registerReadingPlugins()。',
   },
   {
     id: 'chat',
@@ -921,13 +922,15 @@ export const flows: Flow[] = [
     steps: [
       { label: '文档', en: 'Document' },
       { label: '阅读器', en: 'Reader · 按 kind' },
+      { label: '可见段落', en: 'IntersectionObserver', accent: true },
+      { label: '译文 / 缓存', en: 'Google 翻译 · IndexedDB' },
       { label: '划词', en: 'Selection' },
       { label: '批注', en: 'Annotation', accent: true },
       { label: '书库', en: 'library store' },
       { label: '批注面板', en: 'NotesPanel（笔记页仍为占位）' },
       { label: '华安可见', en: 'notes.list' },
     ],
-    note: '统一内容模型 → 按阅读偏好横向分页（默认）或纵向滚动、目录 / 批注共用定位入口 → 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
+    note: '统一内容模型 → 按阅读偏好横向分页（默认）或纵向滚动、目录 / 批注共用定位入口 → 开「双语」时只把视口附近的英文块送去翻译（中文与纯符号不进队列），译文按原文内容校验后缓存在本机（键含文档 id）、以只读行显示在原文之下 → 插入译文后显式恢复阅读位置（横向分页是 CSS 多列，长的是 scrollWidth，ResizeObserver 不会响）→ 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
   },
   {
     id: 'library-flow',

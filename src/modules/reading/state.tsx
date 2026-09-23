@@ -22,6 +22,8 @@ export interface WorkbenchState {
   readingMode: ReadingMode
   /** 正文栏宽度偏好（px；null = 按容器自适应） */
   readerWidth: number | null
+  /** 英译中双语对照：译文按可见段落逐段补在原文之下 */
+  bilingual: boolean
   commandOpen: boolean
   leftOpen: boolean
   rightOpen: boolean
@@ -43,6 +45,7 @@ export type WorkbenchAction =
   | { type: 'set-font-scale'; scale: number }
   | { type: 'set-reading-mode'; mode: ReadingMode }
   | { type: 'set-reader-width'; width: number | null }
+  | { type: 'set-bilingual'; on: boolean }
   | { type: 'toggle-command'; open?: boolean }
   | { type: 'toggle-left'; open?: boolean }
   | { type: 'toggle-right'; open?: boolean }
@@ -70,6 +73,8 @@ function reducer(state: WorkbenchState, action: WorkbenchAction): WorkbenchState
         ...state,
         readerWidth: action.width === null ? null : clampWidth(action.width),
       }
+    case 'set-bilingual':
+      return { ...state, bilingual: action.on }
     case 'toggle-command':
       return { ...state, commandOpen: action.open ?? !state.commandOpen }
     case 'toggle-left':
@@ -113,6 +118,7 @@ export function WorkbenchProvider({
       fontScale: loadReaderPrefs().fontScale,
       readingMode: loadReaderPrefs().mode,
       readerWidth: loadReaderPrefs().width,
+      bilingual: loadReaderPrefs().bilingual,
       commandOpen: false,
       leftOpen: true,
       rightOpen: true,
@@ -130,10 +136,15 @@ export function WorkbenchProvider({
     setTheme(state.theme)
   }, [state.theme])
 
-  // 阅读偏好（字号 / 正文宽度）本地记忆
+  // 阅读偏好（字号 / 正文宽度 / 阅读模式 / 双语）本地记忆
   useEffect(() => {
-    saveReaderPrefs({ fontScale: state.fontScale, width: state.readerWidth, mode: state.readingMode })
-  }, [state.fontScale, state.readerWidth, state.readingMode])
+    saveReaderPrefs({
+      fontScale: state.fontScale,
+      width: state.readerWidth,
+      mode: state.readingMode,
+      bilingual: state.bilingual,
+    })
+  }, [state.fontScale, state.readerWidth, state.readingMode, state.bilingual])
 
   const activeDocument =
     state.documents.find((d) => d.id === state.activeDocumentId) ?? null

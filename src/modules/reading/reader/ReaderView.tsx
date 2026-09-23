@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -15,6 +16,7 @@ import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/platf
 import s from './ReaderView.module.css'
 import { usePagination } from './usePagination'
 import { scrollReaderToElement } from './navigation'
+import { inlineKey, unitKeys, useTranslation, type TransEntry } from '../translate'
 
 /* ============================================================
    阅读器（正文渲染 + 划词批注）
@@ -70,6 +72,12 @@ const MARK_COLOR: Record<Annotation['color'], string | undefined> = {
   gold: s['mark-gold'],
 }
 
+/** 没有批注的块共用同一个空数组：`?? []` 每次渲染都会换身份，BlockView 的 memo 就白写了 */
+const NO_ANNS: Annotation[] = []
+
+/** 关掉「双语」时用它替掉结果表：译文结果会留着（再打开立刻可见），但一块都不许渲染 */
+const NO_TRANS: Map<string, TransEntry> = new Map()
+
 function Highlighted({
   text,
   anns,
@@ -107,16 +115,56 @@ function Highlighted({
   )
 }
 
-function BlockView({
+/* ---------------- 双语译文行 ---------------- */
+
+/**
+ * 译文永远渲染在原文**之后**，且不带 data-block-id：
+ * 划词批注锚定的是英文原文，选中译文不该生成一条渲染不出来的划线。
+ * 待译时给一条同源的扫光占位；端点熔断（placeholder=false）时干脆不画。
+ */
+function transLine(
+  trans: Map<string, TransEntry>,
+  placeholder: boolean,
+  key: string,
+  modifier?: string,
+) {
+  const entry = trans.get(key)
+  if (entry?.state === 'ready' && entry.text) {
+    return (
+      <span className={modifier ? `${s.trans} ${modifier}` : s.trans} data-translation data-state="ready">
+        {entry.text}
+      </span>
+    )
+  }
+  if (entry?.state === 'pending' && placeholder) {
+    return (
+      <span
+        className={modifier ? `${s.trans} ${s.transPending} ${modifier}` : `${s.trans} ${s.transPending}`}
+        data-translation
+        data-state="pending"
+        aria-hidden="true"
+      />
+    )
+  }
+  return null
+}
+
+function BlockViewImpl({
   block,
   anns,
   activeId,
   onMarkClick,
+  trans,
+  placeholder,
 }: {
   block: Block
   anns: Annotation[]
   activeId: string | null
   onMarkClick: (id: string) => void
+  /** 键 → 译文条目；键的口径见 translate/engine 的 blockUnits */
+  trans: Map<string, TransEntry>
+  /** 是否画待译占位 */
+  placeholder: boolean
 }) {
   const shared = { 'data-block-id': block.id }
 
@@ -124,16 +172,22 @@ function BlockView({
     case 'heading': {
       const Tag = block.level === 1 ? 'h2' : block.level === 2 ? 'h3' : 'h4'
       return (
-        <Tag id={block.id} {...shared} className={s.heading} data-level={block.level}>
-          {block.text}
-        </Tag>
+        <>
+          <Tag id={block.id} {...shared} className={s.heading} data-level={block.level}>
+            {block.text}
+          </Tag>
+          {transLine(trans, placeholder, block.id, s.transHead)}
+        </>
       )
     }
     case 'paragraph':
       return (
-        <p {...shared} className={s.para}>
-          <Highlighted text={block.text} anns={anns} activeId={activeId} onMarkClick={onMarkClick} />
-        </p>
+        <>
+          <p {...shared} className={s.para}>
+            <Highlighted text={block.text} anns={anns} activeId={activeId} onMarkClick={onMarkClick} />
+          </p>
+          {transLine(trans, placeholder, block.id)}
+        </>
       )
     case 'quote':
       return (
@@ -141,6 +195,7 @@ function BlockView({
           <p>
             <Highlighted text={block.text} anns={anns} activeId={activeId} onMarkClick={onMarkClick} />
           </p>
+          {transLine(trans, placeholder, block.id)}
           {block.cite && <cite>{block.cite}</cite>}
         </blockquote>
       )
@@ -151,6 +206,7 @@ function BlockView({
           {block.items.map((it, i) => (
             <li key={i}>
               <Highlighted text={it} anns={anns} activeId={activeId} onMarkClick={onMarkClick} />
+              {transLine(trans, placeholder, inlineKey(block.id, i), s.transItem)}
             </li>
           ))}
         </Tag>
@@ -164,13 +220,37 @@ function BlockView({
           ) : (
             <div className={s.figureGlyph}>{block.glyph ?? '图'}</div>
           )}
-          <figcaption>{block.caption}</figcaption>
+          <figcaption>
+            {block.caption}
+            {transLine(trans, placeholder, inlineKey(block.id, 0), s.transItem)}
+          </figcaption>
         </figure>
       )
     default:
       return null
   }
 }
+
+/**
+ * 一本书几百个块，每批译文到达都会换掉 trans 表的身份：
+ * 比较器只认「这块自己的键」，否则整篇正文会跟着重渲染。
+ */
+const BlockView = memo(
+  BlockViewImpl,
+  (prev, next) => {
+    if (prev.block !== next.block) return false
+    if (prev.anns !== next.anns || prev.activeId !== next.activeId) return false
+    // 回调也要比：今天它是稳定的 useCallback，但哪天有人给它加了依赖，
+    // 漏比就会让每个被 memo 的块一直握着旧闭包（划线点了没反应，且没有任何测试拦得住）
+    if (prev.onMarkClick !== next.onMarkClick) return false
+    if (prev.placeholder !== next.placeholder) return false
+    if (prev.trans === next.trans) return true
+    for (const key of unitKeys(prev.block)) {
+      if (prev.trans.get(key) !== next.trans.get(key)) return false
+    }
+    return true
+  },
+)
 
 /* ---------------- 划词浮动工具条 ---------------- */
 
@@ -249,6 +329,11 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     const range = wsel.getRangeAt(0)
     const node = range.commonAncestorContainer
     const el = node.nodeType === 1 ? (node as HTMLElement) : node.parentElement
+    // 译文只读：批注锚定英文原文，选中译文生成的划线永远匹配不到原文，直接不给工具条
+    if (el?.closest('[data-translation]')) {
+      setSel(null)
+      return
+    }
     const blockEl = el?.closest<HTMLElement>('[data-block-id]')
     const rootEl = rootRef.current
     if (!blockEl || !rootEl || !rootEl.contains(blockEl)) {
@@ -316,7 +401,7 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
   /** 实际渲染的正文宽度：有偏好按其解算，无偏好按容器自适应（DSH 语义） */
   const contentWidth = resolveContentWidth(columnW, width)
   const paged = state.readingMode === 'paged'
-  const { page, pages, onScroll, goToPage } = usePagination({
+  const { page, pages, onScroll, goToPage, realign } = usePagination({
     viewportRef: scrollRef,
     mode: state.readingMode,
     documentId: document.id,
@@ -324,6 +409,14 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     fontScale,
     width: contentWidth,
     onProgress: (progress) => dispatch({ type: 'set-document-progress', id: document.id, progress }),
+  })
+  // 双语对照：只在开关打开时观察可见块；译文入场后 realign 把位置拉回来
+  const translation = useTranslation({
+    enabled: state.bilingual,
+    documentId: document.id,
+    blocks: document.blocks,
+    viewportRef: scrollRef,
+    onCommit: realign,
   })
   // 与 DSH 一致的拖拽模型：pointer capture + rAF 节流 + 相对拖拽起点 dx
   const dragRef = useRef<{
@@ -474,6 +567,31 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
           </button>
         </span>
 
+        <span className={s.toolbarLeft}>
+          <button
+            className={`${s.bilingualBtn} ${state.bilingual ? s.bilingualOn : ''}`}
+            aria-pressed={state.bilingual}
+            title="英译中双语对照：可见的英文段落会发送到 Google 翻译，译文缓存在本机，中文段落不送"
+            onClick={() => {
+              setSel(null)
+              dispatch({ type: 'set-bilingual', on: !state.bilingual })
+            }}
+          >
+            双语
+          </button>
+          {state.bilingual && translation.state === 'running' && (
+            <span className={s.transStatus}>
+              <span className={s.pendingDot} />
+              译 {translation.done}
+            </span>
+          )}
+          {state.bilingual && (translation.state === 'unavailable' || translation.failed > 0) && (
+            <button className={s.transRetry} onClick={translation.retry}>
+              {translation.state === 'unavailable' ? '译文不可用 · 重试' : `${translation.failed} 段未译 · 重试`}
+            </button>
+          )}
+        </span>
+
         <button
           className={`${s.focusBtn} ${focusMode ? s.focusOn : ''}`}
           onClick={() => {
@@ -546,9 +664,11 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
             <BlockView
               key={b.id}
               block={b}
-              anns={annsByBlock.get(b.id) ?? []}
+              anns={annsByBlock.get(b.id) ?? NO_ANNS}
               activeId={state.activeAnnotationId}
               onMarkClick={onMarkClick}
+              trans={state.bilingual ? translation.entries : NO_TRANS}
+              placeholder={translation.state !== 'unavailable'}
             />
           ))}
 

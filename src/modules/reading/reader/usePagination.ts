@@ -34,6 +34,12 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
   progressCallback.current = onProgress
   const currentDocument = useRef(documentId)
   const paged = mode === 'paged'
+  /**
+   * 重排恢复的入口。平时由下面的 ResizeObserver 触发，但**横向翻页是 CSS 多列**：
+   * 正文插内容只长 scrollWidth，article 的 border box 不变 → ResizeObserver 不响。
+   * 所以双语译文入场后要由调用方显式叫一次（见 useTranslation 的 onCommit）。
+   */
+  const realignRef = useRef<() => void>(() => {})
 
   const onScroll = useCallback(() => {
     const viewport = viewportRef.current
@@ -91,6 +97,7 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
       onScroll()
     }
     restore()
+    realignRef.current = restore
     const observer = new ResizeObserver(restore)
     observer.observe(viewport)
     observer.observe(article)
@@ -99,6 +106,7 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     void window.document.fonts.ready.then(restore)
     return () => {
       active = false
+      realignRef.current = () => {}
       observer.disconnect()
       viewport.removeEventListener('reader-location', onScroll)
       viewport.removeEventListener('load', restore, true)
@@ -152,5 +160,7 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     }
   }, [paged, viewportRef, goToPage])
 
-  return { ...pagination, onScroll, goToPage }
+  const realign = useCallback(() => realignRef.current(), [])
+
+  return { ...pagination, onScroll, goToPage, realign }
 }

@@ -20,7 +20,7 @@ npm run preview    # 预览构建产物
 
 首次启动后，在设置页填写书案专用 API Key。`npm start` 退出时会停止它启动的服务；任一服务启动失败也会停止另一服务。需要修改桥代码时，仍可分别运行 `npm run agent`（自动重启）与 `npm run dev`。
 
-改这个仓库的人（或 Agent）先读 `AGENTS.md`：交付前必跑哪些验收脚本、哪些是硬边界、迭代后必须同轮同步什么，都在那里；能机器检查的规则已经写进 `scripts/check-boundaries.mjs`（R1–R10，随 `npm run build` 强制）。
+改这个仓库的人（或 Agent）先读 `AGENTS.md`：交付前必跑哪些验收脚本、哪些是硬边界、迭代后必须同轮同步什么，都在那里；能机器检查的规则已经写进 `scripts/check-boundaries.mjs`（R1–R11，随 `npm run build` 强制）。
 
 ## 设计概念
 
@@ -55,7 +55,7 @@ src/
       selectors.ts      派生选择器（纯函数，可在 Node 直接单测）
       storage.ts        键位：library / library:prefs / library:shelf + 旧版迁移
     notes/           —— 笔记（**预留**）：只放 Annotation 类型 + NotesPort 契约 + 批注面板；实现暂由 library 代管
-    reading/         —— 阅读：工作台状态 · 阅读器（按 kind 分发）· 目录 / 引用面板 · 阅读外壳 · 命令面板
+    reading/         —— 阅读：工作台状态 · 阅读器（按 kind 分发）· 英译中双语对照（translate/）· 目录 / 引用面板 · 阅读外壳 · 命令面板
     chat/            —— 对话：会话与 append-only 事件流 · 对话主区（三视图 Tab）· 轨迹 · 书籍实体与 @ 提及 · Markdown
     agent/           —— 华安：多步循环 · 9 只读工具 · 12 结构化动作 · 信任档 · 上下文拼装 · 驱动 · 内置技能
 
@@ -147,6 +147,8 @@ dev 构建下在控制台读 `__shuanProfiler.report()`（`renders` = 各组件�
 EPUB / 文本默认使用**横向翻页**，工具栏的「阅读模式」可切换为纵向滚动，选择会保存在本机（旧偏好未指定模式时也默认横向）。底部按钮、左右方向键、PageUp / PageDown 和横向滑动均可翻页；Home / End 到首尾页。输入批注或操作表单时不会抢占方向键。
 
 页数由当前窗口、字号与正文宽度动态计算；调整排版或切换模式时按当前段落定位，阅读进度继续回写书库。目录和批注定位均适配横向页码。PDF 仍使用浏览器内置查看器。
+
+工具栏的**双语**开关给英文正文补中文对照：只翻「视口 ± 一屏」里的段落（整本书的正文是一次载入的，不做整本预译），译文以只读的一行挂在原文之下，中文与纯符号段落不进队列。译文来自 Google 翻译的公开端点，不需要配置 Key；结果按原文内容缓存在本机，重读或刷新不再重复请求。横向翻页下译文入场会改变分栏长度，阅读器会显式把当前段落拉回页首——不会读着读着跳走。开关默认关闭，状态随其它阅读偏好一起记住；译文不可划词批注，批注锚定的永远是英文原文。
 
 按内容类型 `kind` 注册正文渲染器：
 
@@ -480,7 +482,7 @@ src/
   app/          装配层：路由组合（App.tsx）· 左栏壳层（AgentShell）· 独立页 · 插件引导 · 系统架构可视化页
   modules/      业务模块：一个模块一个端口（index.ts），跨模块只能走端口
     library/    书库：Book / Category · 字段注册表 · 查询引擎 · 四视图 · 属性栏 · 导入器 · 备份 · 种子
-    reading/    阅读：阅读页 · 阅读器宿主与按 kind 分发的阅读器 · 目录 / 引用面板 · 命令面板 · 状态栏
+    reading/    阅读：阅读页 · 阅读器宿主与按 kind 分发的阅读器 · 英译中双语对照（translate/）· 目录 / 引用面板 · 命令面板 · 状态栏
     notes/      笔记（预留）：只放 Annotation 类型 + NotesPort 契约 + 批注面板，实现暂由 library 代管
     chat/       对话：会话与 append-only 事件流 · 对话主区（三视图 Tab）· 轨迹 · 书籍实体与 @ 提及 · 桥链路宿主
     agent/      华安：只读工具 · 动作执行器 · 信任档 · 界面状态与工具环境 · 驱动 · 内置技能
@@ -497,7 +499,7 @@ server/         本地运行时（Node 进程，不参与前端构建）
   shuan.patch.yml   dsh 覆盖层：人格 / 关掉原生工具行 / 挂上 MCP 服务器
 
 scripts/        守卫与验收脚本
-  check-boundaries.mjs  模块边界与文档守卫（R1–R10，挂进 npm run build）
+  check-boundaries.mjs  模块边界与文档守卫（R1–R11，挂进 npm run build）
   nav-verify.mjs        路由与 hook 冒烟（需要 dev server）
   bridge-verify.mjs     桥 / 常驻会话 / MCP 链路验收（零额度）
   epub-verify.mjs       EPUB 导入器验收

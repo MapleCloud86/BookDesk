@@ -25,8 +25,9 @@
 
 | 改了什么 | 跑什么 |
 | --- | --- |
-| 任何改动 | `npm run check`（模块边界 R1–R10）· `npm run build`（含 check + tsc） |
+| 任何改动 | `npm run check`（模块边界 R1–R11）· `npm run build`（含 check + tsc） |
 | 前端路由 / hook / 组件 | `npm run verify:nav`（脚本自行起服务） |
+| 阅读器双语翻译 | `npm run verify:translate`（纯函数 + 假 fetch，不连 Google）· 浏览器侧在 `verify:nav` 的双语回归里（端点用脚本桩掉） |
 | 内置 DSH 发布包 / 安装来源 | `npm run verify:vendor`（空目录、空缓存、禁用 DeepSeek 下载，自行安装并启动桥验证） |
 | 启动 / DSH 安装与隔离 | `npm run verify:runtime`（自行启动服务，验证路径隔离、端口冲突与退出） |
 | 桥 / 常驻会话 / MCP / 覆盖层 | `npm run verify:bridge`（零额度：临时 DSH_HOME + 假 Key，自己起桥） |
@@ -44,7 +45,7 @@
 
 ## 2. 硬边界（违反即 bug）
 
-模块边界由 `npm run check` 强制（R1–R10），这里只列结论：
+模块边界由 `npm run check` 强制（R1–R11），这里只列结论：
 
 - 跨模块只能 `import '@/modules/<name>'`，不许深入内部文件；`src/platform/**` 不得依赖业务模块；依赖边只在白名单里；模块间不得成环。
 - **能力元数据单一事实源**：动作 12 种、只读工具 9 个的 TS 侧与 MCP 侧必须一一对应（R6/R9）。
@@ -76,6 +77,7 @@
 - **只用令牌，不写魔法数字**：间距 `--sp-*`、字号 `--text-*`、圆角 `--r-*`（`src/styles/tokens.css`）。
 - **shadcn 原语放 `src/platform/ui/`**，其语义令牌是 `--sh-*`，映射表在 `src/styles/shadcn.css`（`@theme inline`）。要用 `bg-background`/`text-muted-foreground` 这类类名前先确认它已在映射表里（`Tooltip` 的历史问题就出在自己引了未映射的类）。
 - **样式一律 CSS Modules**（`*.module.css` 同目录），全局类只留给跨模块共享的表面令牌。
+- **跨模块共享的动效必须走令牌**：CSS Modules 会把模块里 `animation:` 的名字**改写成文件内哈希名**，哪怕该模块里没有同名 `@keyframes` —— 直接写全局动效名会指向不存在的 keyframes，动画静默失效且构建不报错。keyframes 与 `--anim-*` 都放 `src/styles/base.css`，模块里写 `animation: var(--anim-*)`（R11 会拦住写错的）。
 - **常量实时读，不写死数字**：页签计数、规则条数、工具数都由数据派生（`{MODULE_RULES.length}` 这种写法），避免"改了数据忘了改文案"。
 - 中文文案，语气简洁具体；注释写**为什么**，文件头沿用现有 banner 风格。
 
@@ -118,10 +120,11 @@
 | 只读工具 / 动作执行器 / 信任档 | `src/modules/agent/{tools,apply,trust,types}.ts` |
 | 界面状态与工具环境 | `src/modules/agent/context.ts` |
 | 书库（实体 / 字段注册表 / 查询 / 视图） | `src/modules/library/**` |
+| 阅读器双语翻译（筛除 / 队列 / 缓存 / 译文渲染与位置恢复） | `src/modules/reading/translate/**` · `src/modules/reading/reader/ReaderView.tsx` |
 | 架构页（地形图，改功能同轮更新） | `src/app/architecture/data.ts` · `ArchitecturePage.tsx` |
 | 壳层与左栏 | `src/app/AgentShell.tsx` · `src/styles/` |
 | 规则守卫 | `scripts/check-boundaries.mjs` |
-| 验收脚本 | `scripts/{event-map-verify,bridge-verify,nav-verify,epub-verify}.mjs` |
+| 验收脚本 | `scripts/{event-map-verify,bridge-verify,nav-verify,epub-verify,translate-verify}.mjs` |
 | 规范自身（改约定就改这三份） | `AGENTS.md` · `README.md` · `docs/产品演进与现状.md` |
 
 ---

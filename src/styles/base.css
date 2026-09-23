@@ -259,3 +259,35 @@ ol {
 .anim-side {
   animation: slide-in-left var(--dur) var(--ease-out) both;
 }
+
+/* ---------- 跨模块共享的「运行中 / 待处理」动效（动效令牌） ----------
+   同一语义只能有一套动效（AGENTS §3），但跨模块共享不能靠「引用名字」：
+   CSS Modules 会把模块里 `animation:` 的名字改写成**文件内哈希名**，哪怕该模块里
+   根本没有同名 @keyframes —— 于是 `animation: rail-pending` 会指向一个不存在的
+   keyframes，动画静默不动，tsc / build / 浏览器都不报错（踩过）。
+   共享只能走令牌：keyframes 与变量都定义在这里（本文件不是 CSS Module，名字不会被改），
+   模块里写 `animation: var(--anim-...)` —— var() 里的内容不参与改写。 */
+@keyframes turn-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -150% 0;
+  }
+}
+
+@keyframes rail-pending {
+  0% {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+:root {
+  /* 扫光：对话区「运行中」标题、阅读器待译占位 */
+  --anim-sweep: turn-shimmer 1.8s linear infinite;
+  /* 脉冲点：左栏会话运行指示、阅读器译文中 */
+  --anim-pending-dot: rail-pending 1s ease-in-out infinite alternate;
+}

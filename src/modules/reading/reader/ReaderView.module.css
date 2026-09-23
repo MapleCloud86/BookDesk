@@ -77,6 +77,54 @@
   background: var(--accent-soft);
 }
 
+/* ---------- 双语开关 ---------- */
+.bilingualBtn {
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-2);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+.bilingualBtn:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.bilingualOn {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.transStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+/* 运行中的脉冲点：与左栏会话运行指示同一个动效（令牌定义见 styles/base.css） */
+.pendingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--structural);
+  animation: var(--anim-pending-dot);
+}
+.transRetry {
+  font-size: var(--text-xs);
+  color: var(--accent-strong);
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+}
+.transRetry:hover {
+  background: var(--accent-soft);
+}
+
 /* ---------- 滚动区 ---------- */
 .scroll {
   flex: 1;
@@ -113,6 +161,10 @@
 .paged .heading {
   break-inside: avoid;
   break-after: avoid;
+}
+/* 译文别和它上面那段原文拆到两页去 */
+.paged .trans {
+  break-before: avoid;
 }
 .paged .figure {
   break-inside: avoid;
@@ -401,6 +453,46 @@
 }
 .list li::marker {
   color: var(--accent);
+}
+
+/* ---------- 译文行 ----------
+   永远渲染在原文之后（见 ReaderView 的 transLine）：同字号档、次要色、
+   左侧一道中性细线。不用朱批色 —— 朱批已经归引文（.quote）与划线。 */
+.trans {
+  display: block;
+  margin: 0 0 1.05em;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--line);
+  font-size: 0.945em;
+  line-height: 1.78;
+  color: var(--text-2);
+}
+/* 标题下的译文贴紧一点，别和标题的 margin-bottom 叠出一道空档 */
+.transHead {
+  margin-top: -0.4em;
+}
+/* 列表项 / 图注：空间本来就窄，压掉上下留白 */
+.transItem {
+  margin: 0.1em 0 0.2em;
+}
+/* 待译占位：与对话区运行态同一个扫光（令牌定义见 styles/base.css）。
+   高度按一行估，真译文到了整块会长高 —— 那正是 realign 要处理的。 */
+.transPending {
+  height: 0.95em;
+  margin-bottom: 1.1em;
+  padding-right: var(--sp-3);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--surface-3) 45%,
+    var(--surface-3) 55%,
+    transparent 100%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  animation: var(--anim-sweep);
 }
 
 .figure {

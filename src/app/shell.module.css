@@ -593,7 +593,8 @@
 }
 
 /* 运行指示：DSH 的 pending 点（8px 圆点 · 1s ease-in-out 交替淡入淡出）。
-   绝对定位放在缩进区内 —— 出现/消失都不会把标题挤动。 */
+   绝对定位放在缩进区内 —— 出现/消失都不会把标题挤动。
+   动效走全局令牌（见 styles/base.css：模块里直接写 keyframes 名会被改写而失效）。 */
 .railDot {
   position: absolute;
   left: 14px;
@@ -603,16 +604,9 @@
   height: 8px;
   border-radius: 50%;
   background: var(--structural);
-  animation: rail-pending 1s ease-in-out infinite alternate;
+  animation: var(--anim-pending-dot);
 }
-@keyframes rail-pending {
-  0% {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
-}
+
 /* 运行中的标题用结构蓝强调（点已经在动，文字不再加动效，免得整行都在闪） */
 .railItemLabelRunning {
   color: var(--structural);

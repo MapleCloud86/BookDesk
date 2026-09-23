@@ -1,5 +1,5 @@
 /* ============================================================
-   阅读偏好（正文字号 / 正文栏宽度）
+   阅读偏好（正文字号 / 正文栏宽度 / 双语对照）
    —— 宽度语义 1:1 对齐 DSH 对话界面的 WidthHandle：
       CONTENT_MIN=640、EDGE_BUDGET=176、自适应兜底 clamp(column*.64, 680..920)
    ============================================================ */
@@ -11,6 +11,8 @@ export interface ReaderPrefs {
   fontScale: number
   /** null = 无用户偏好，按容器自适应（DSH: clamp(column*.64, 680..920)） */
   width: number | null
+  /** 英译中双语对照（逐段显示译文）；默认关闭，旧偏好缺这个字段时也按关闭处理 */
+  bilingual: boolean
 }
 
 const KEY = 'shuan.reader'
@@ -59,12 +61,17 @@ export function loadReaderPrefs(): ReaderPrefs {
     if (raw) {
       const d = JSON.parse(raw) as Partial<ReaderPrefs>
       const w = typeof d.width === 'number' && Number.isFinite(d.width) && d.width > 0 ? clampWidth(d.width) : null
-      return { fontScale: clampFontScale(d.fontScale ?? 1), width: w, mode: d.mode === 'scroll' ? 'scroll' : 'paged' }
+      return {
+        fontScale: clampFontScale(d.fontScale ?? 1),
+        width: w,
+        mode: d.mode === 'scroll' ? 'scroll' : 'paged',
+        bilingual: d.bilingual === true,
+      }
     }
   } catch {
     /* ignore */
   }
-  return { fontScale: 1, width: null, mode: 'paged' }
+  return { fontScale: 1, width: null, mode: 'paged', bilingual: false }
 }
 
 export function saveReaderPrefs(p: ReaderPrefs): void {

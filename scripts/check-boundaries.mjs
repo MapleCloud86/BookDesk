@@ -18,6 +18,10 @@
           错了会表现为「模型调了一个书案不认识的工具」，只在用户对话里才炸出来）
      R10 文档里声明的数字必须与数据一致：节点数 / 层数 / 技术栈条数 / 主链路数 / 规则条数 /
          动作种数 / 只读工具数（数字散落在 README、产品演进与 AGENTS.md，人一定忘改）
+     R11 CSS Module 里的动效名必须能在本文件解析到：CSS Modules 会把 `animation:` 的名字
+         改写成文件内哈希名，**哪怕本文件里没有同名 @keyframes** —— 于是从模块里引用一个
+         全局 keyframes 会指向不存在的名字，动画静默不动，tsc / build / 控制台都看不出来
+         （真踩过：把扫光与脉冲点提到全局之后，三处动画一起不动了）
 
    规则编号是**对外契约**：架构页与文档都在引用它，只许追加、不许把旧号挪去表示别的意思。
 
@@ -415,6 +419,47 @@ for (const d of DECLARED) {
         violations.push(`R10 ${d.file} 声明 ${key}=${got}，实际 ${realCounts[key]}（「${h[0].trim()}」）`)
       }
     })
+  }
+}
+
+/* R11 CSS Module 里的动效名必须能在本文件解析到
+   这一次的真实事故：为了「同一语义只有一套动效」，把 turn-shimmer / rail-pending 从各自的
+   CSS Module 提到 src/styles/base.css。提完之后，模块里的 `animation: turn-shimmer`
+   被 postcss-modules 改写成了 `animation:_turn-shimmer_1omsd_1`，而全文只有未加哈希的
+   `@keyframes turn-shimmer` —— 三处动画（对话区运行扫光、左栏运行脉冲点、阅读器待译占位）
+   一起不动了。build 通过、check 通过、浏览器零报错，只有肉眼看动画才发现。
+   两种合法写法：本文件里有同名 @keyframes；或走全局令牌 `animation: var(--anim-...)`
+   （var() 里的内容不参与改写，令牌定义在 styles/base.css）。 */
+const ANIM_KEYWORDS = new Set([
+  'none', 'infinite', 'linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'step-start', 'step-end',
+  'alternate', 'alternate-reverse', 'normal', 'reverse', 'forwards', 'backwards', 'both',
+  'running', 'paused', 'initial', 'inherit', 'unset', 'revert', 'auto',
+])
+const cssModules = []
+;(function walkCss(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walkCss(p)
+    else if (name.endsWith('.module.css')) cssModules.push(p)
+  }
+})(SRC)
+for (const file of cssModules) {
+  const src = readFileSync(file, 'utf8')
+  const defined = new Set([...src.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]))
+  const rel = relative(ROOT, file)
+  for (const decl of src.matchAll(/animation(?:-name)?\s*:\s*([^;}]+)/g)) {
+    // 先摘掉函数（var() / cubic-bezier() / steps()），剩下的裸标识符里除了关键字就是动效名
+    const value = decl[1].replace(/[\w-]+\([^)]*\)/g, ' ')
+    for (const token of value.split(/[\s,]+/)) {
+      if (!/^[a-zA-Z_][\w-]*$/.test(token)) continue
+      if (ANIM_KEYWORDS.has(token)) continue
+      if (defined.has(token)) continue
+      violations.push(
+        `R11 ${rel} 的 animation 引用了本文件里没有的 @keyframes「${token}」：` +
+          `CSS Modules 会把它改写成哈希名，动画会静默失效 —— ` +
+          `要么在本文件定义 @keyframes，要么用全局令牌 animation: var(--anim-...)`,
+      )
+    }
   }
 }
 
