@@ -18,7 +18,10 @@
     "verify:epub:e2e": "node scripts/epub-e2e.mjs http://localhost:5173/",
     "start": "node scripts/start.mjs",
     "verify:runtime": "node --test scripts/dsh-paths.test.mjs scripts/start-verify.test.mjs",
-    "verify:vendor": "node scripts/vendor-verify.mjs"
+    "verify:vendor": "node scripts/vendor-verify.mjs",
+    "start:web": "node server/web-server.mjs",
+    "verify:web": "node --test scripts/web-access.test.mjs && node scripts/web-verify.mjs",
+    "verify:web:runtime": "node scripts/web-runtime-verify.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "file:vendor/dsh/packages/dsh",

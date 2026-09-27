@@ -1,3 +1,5 @@
+import { canConfigure, isWeb } from '@/platform/access'
+import { AccountControl } from './AccessGate'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
@@ -184,8 +186,8 @@ function Rail({
 
       <div className={s.railFoot}>
         <span className={cn(s.statusDot, dshOk ? s.statusOn : s.statusOff)} />
-        <span className={s.railFootText}>{dshOk ? 'DeepSeek Harness' : '示例驱动 · 未连接'}</span>
-        <button
+        <span className={s.railFootText}>{dshOk ? 'DeepSeek Harness' : isWeb() ? 'AI 暂不可用' : '示例驱动 · 未连接'}</span>
+        {canConfigure() && <button
           className={cn(s.footBtn, active === 'settings' && s.footBtnActive)}
           aria-label="设置"
           title="设置"
@@ -193,8 +195,9 @@ function Rail({
         >
           <Settings className="size-4" />
           设置
-        </button>
+        </button>}
       </div>
+      <AccountControl />
     </aside>
   )
 }

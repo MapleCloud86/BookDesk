@@ -46,6 +46,8 @@ export interface Book {
   /** 原始文件（导入的 epub/pdf；fileUrl 为会话级对象 URL，不持久化） */
   file?: { name: string; size: number; mime: string }
   fileUrl?: string
+  /** 原文件 data URL，随快照持久化；不依赖会话级对象地址。 */
+  fileData?: string
 }
 
 export interface Category {

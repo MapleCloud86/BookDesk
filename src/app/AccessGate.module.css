@@ -1,0 +1,8 @@
+.gate { padding: var(--sp-8); }
+.account { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); font-size: var(--text-sm); }
+.account form, .account label { display: flex; flex-direction: column; gap: var(--sp-2); }
+.account input { min-width: 0; padding: var(--sp-2); border: 1px solid var(--sh-border); border-radius: var(--r-sm); background: var(--sh-background); color: var(--sh-foreground); }
+.account button { padding: var(--sp-2); border: 1px solid var(--sh-border); border-radius: var(--r-sm); }
+.error { padding: var(--sp-3); background: var(--sh-destructive); color: var(--sh-destructive-foreground); }
+
+.switching { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: var(--sh-background); color: var(--sh-foreground); }

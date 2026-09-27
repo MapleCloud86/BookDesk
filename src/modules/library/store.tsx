@@ -1,3 +1,4 @@
+import { currentAccess, isWeb } from '@/platform/access'
 import {
   createContext,
   useCallback,
@@ -252,7 +253,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const storeRef = useRef<LibraryStore | null>(null)
   if (!storeRef.current) {
     storeRef.current = createLibraryStore({
-      books: seedBooks,
+      books: !isWeb() ? seedBooks : currentAccess().role === 'guest' ? seedBooks.filter((book) => book.blocks?.length).slice(0, 3) : [],
       categories: seedCategories,
       annotations: [],
       selectedIds: [],
@@ -280,7 +281,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     void (async () => {
       const [stored, prefs] = await Promise.all([loadLibrarySnapshot(), loadLibraryPrefs()])
       let snap = stored
-      if (!snap) {
+      if (!snap && !isWeb()) {
         snap = readLegacySnapshot()
         if (snap) {
           const ok = await saveLibrarySnapshot(snap)
@@ -288,6 +289,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         }
       }
       if (snap) store.dispatch({ type: 'hydrate', snapshot: snap })
+      else if (isWeb()) {
+        const initial = store.getState()
+        const ok = await saveLibrarySnapshot({ ...initial, books: initial.books.map(stripFileUrl) })
+        if (!ok) setPersistError('初始书库保存失败，请检查存储空间或网络连接')
+      }
       // 偏好覆盖快照里的查询条件：小键才是「上次离开时的样子」的事实源
       if (prefs) store.dispatch({ type: 'apply-prefs', prefs })
       setReady(true)
@@ -326,7 +332,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const flushSnapshot = () => {
       const slice = lastSnapshot
       void saveLibrarySnapshot({ ...slice, books: slice.books.map(stripFileUrl) }).then((ok) =>
-        setPersistError(ok ? null : '书库未能写入本地存储（空间不足或被浏览器限制）'),
+        setPersistError(ok ? null : '书库保存失败，请检查存储空间或网络连接'),
       )
     }
     const flushPrefs = () => {

@@ -13,7 +13,7 @@
 
 三条世界观（决定很多取舍）：
 
-1. **事实源在书案侧**：会话是 append-only 事件流（IndexedDB）。DeepSeek Harness 只作执行引擎。
+1. **事实源在书案侧**：会话是 append-only 事件流（本地/游客 IndexedDB，Web 主人 SQLite）。DeepSeek Harness 只作执行引擎。
 2. **内核极小 + 契约注册**：跨模块只走端口；能力外置（面板 / 阅读器 / 命令 / 导入器 / 工具）。
 3. **Agent 能自己查、能自己改，但没有明确意图就不动手**；导航绝不由 Agent 触发。
 
@@ -28,6 +28,7 @@
 | 任何改动 | `npm run check`（模块边界 R1–R11）· `npm run build`（含 check + tsc） |
 | 前端路由 / hook / 组件 | `npm run verify:nav`（脚本自行起服务） |
 | 阅读器双语翻译 | `npm run verify:translate`（纯函数 + 假 fetch，不连 Google）· 浏览器侧在 `verify:nav` 的双语回归里（端点用脚本桩掉） |
+| Web 登录 / 权限 / 存储 / 额度 | `npm run verify:web`（自行启动服务和浏览器）· `npm run verify:web:runtime`（真实隔离 DSH、假 Key） |
 | 内置 DSH 发布包 / 安装来源 | `npm run verify:vendor`（空目录、空缓存、禁用 DeepSeek 下载，自行安装并启动桥验证） |
 | 启动 / DSH 安装与隔离 | `npm run verify:runtime`（自行启动服务，验证路径隔离、端口冲突与退出） |
 | 桥 / 常驻会话 / MCP / 覆盖层 | `npm run verify:bridge`（零额度：临时 DSH_HOME + 假 Key，自己起桥） |
@@ -113,6 +114,7 @@
 | 对话主区（三 Tab、芯片、输入框） | `src/modules/chat/ConversationPane.tsx` · `BookRef.tsx` · `Markdown.tsx` |
 | 桥链路宿主（连接 + 工具处理，App 层常驻） | `src/modules/chat/BridgeHost.tsx` · `bridge-state.ts` |
 | 轨迹时间轴 | `src/modules/chat/Trajectory.tsx` |
+| Web 身份 / 网关 / 持久化 / 运行隔离 | `server/web-{server,store,runtimes}.mjs` · `src/platform/access.ts` · `src/app/AccessGate.tsx` |
 | 本地桥（HTTP + SSE） | `server/dsh-bridge.mjs` |
 | 常驻会话运行时（`dsh --profile sdk`） | `server/dsh-runtime.mjs` |
 | MCP 工具服务器（模型侧工具契约） | `server/shuan-mcp.mjs` |

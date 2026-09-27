@@ -1,3 +1,4 @@
+import { canConfigure, isWeb } from '@/platform/access'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import {
@@ -281,7 +282,7 @@ export function ConversationPane({
   }, [session.events])
   const [, setStep] = useState(0)
   const [input, setInput] = useState('')
-  const [driverId, setDriverId] = useState('mock')
+  const [driverId, setDriverId] = useState(isWeb() ? 'dsh' : 'mock')
   const [dshState, setDshState] = useState<'unknown' | 'ok' | 'off'>('unknown')
   const [cfgOpen, setCfgOpen] = useState(false)
   const [openTool, setOpenTool] = useState<string | null>(null)
@@ -534,7 +535,8 @@ export function ConversationPane({
         // append 会懒建会话并同步 ref，所以紧接着问 id 一定拿得到
         const sessionId = session.currentId()
         if (!sessionId) throw new Error('无法确定会话 id')
-        const reply = await sendPrompt(sessionId, prompt)
+        const history = isWeb() ? session.events.filter((event) => event.type === 'user.message' || event.type === 'assistant.message').slice(-24).map((event) => `${event.type === 'user.message' ? '用户' : '助手'}：${String(event.payload.text || '')}`).join('\n').slice(-12000) : ''
+        const reply = await sendPrompt(sessionId, prompt, history)
         if (!reply.completed && reply.error) session.append('error', { message: reply.error })
         void refreshUsage(sessionId)
         return
@@ -775,7 +777,7 @@ export function ConversationPane({
           )}
 
           <div className={s.headerActions}>
-            {variant === 'full' && (
+            {variant === 'full' && canConfigure() && (
               <button
                 className={cn(s.trustChip, trust.mode === 'auto' ? s.trustAuto : s.trustConfirm)}
                 title="信任档：默认逐条确认，删除类需确认（点击打开华安设置）"
@@ -825,9 +827,9 @@ export function ConversationPane({
                 <Trash2 className="size-4" />
               </button>
             )}
-            <button className={s.iconAction} title="华安设置" onClick={() => setCfgOpen(true)}>
+            {canConfigure() && <button className={s.iconAction} title="华安设置" onClick={() => setCfgOpen(true)}>
               <Settings className="size-4" />
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -1088,7 +1090,7 @@ export function ConversationPane({
                     placeholder={
                       connected
                         ? '输入 @ 引用书籍；Enter 发送，Shift+Enter 换行'
-                        : '华安未连接（示例驱动）'
+                        : isWeb() ? 'AI 暂不可用，请稍后重试' : '华安未连接（示例驱动）'
                     }
                     value={input}
                     onChange={(e) => {
@@ -1297,7 +1299,7 @@ export function ConversationPane({
 
       {tab === 'trajectory' && <Trajectory events={session.events} />}
 
-      <StewardSettingsDialog open={cfgOpen} onOpenChange={setCfgOpen} />
+      {canConfigure() && <StewardSettingsDialog open={cfgOpen} onOpenChange={setCfgOpen} />}
     </div>
   )
 }

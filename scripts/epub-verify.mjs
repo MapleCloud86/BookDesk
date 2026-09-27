@@ -9,7 +9,7 @@
 */
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
-import { readFileSync, readdirSync, writeFileSync, rmSync, statSync, mkdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, statSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, basename } from 'node:path'
 
@@ -345,7 +345,6 @@ function sameList(a, b) {
 
 console.log(`\n目录一致 ${okToc}/${files.length} · 图片满覆盖 ${okImg}/${files.length}`)
 if (process.env.EPUB_JSON) writeFileSync(process.env.EPUB_JSON, JSON.stringify(results, null, 2))
-rmSync(entry, { force: true })
-rmSync(outfile, { force: true })
+// 保留生成的诊断文件，避免验收脚本删除工作区文件。
 await browser.close()
 process.exit(okToc === files.length && okImg === files.length ? 0 : 1)

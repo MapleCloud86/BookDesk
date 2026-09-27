@@ -1,3 +1,4 @@
+import { currentAccess, isWeb } from '@/platform/access'
 /* ============================================================
    信任档：默认逐条确认（可切到自动应用），删除类始终确认
    持久化在 localStorage（浏览器本地偏好，不进备份）
@@ -28,7 +29,7 @@ const NAVIGATION_ACTIONS = new Set<string>(['library.query'])
 
 export function loadTrust(): TrustConfig {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(isWeb() ? `${KEY}:${currentAccess().role}` : KEY)
     if (!raw) return DEFAULT
     const parsed = JSON.parse(raw) as Partial<TrustConfig>
     return {
@@ -48,7 +49,7 @@ export function loadTrust(): TrustConfig {
 
 export function saveTrust(cfg: TrustConfig): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(cfg))
+    localStorage.setItem(isWeb() ? `${KEY}:${currentAccess().role}` : KEY, JSON.stringify(cfg))
   } catch {
     /* 忽略 */
   }

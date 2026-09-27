@@ -24,6 +24,10 @@ export async function createBookFromFile(file: File): Promise<Book> {
   if (!importer) throw new Error(`没有为「${format}」注册导入器`)
 
   const imported = await importer.import(file)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const parts: string[] = []
+  for (let i = 0; i < bytes.length; i += 8192) parts.push(String.fromCharCode(...bytes.subarray(i, i + 8192)))
+  const fileData = `data:${format === 'pdf' ? 'application/pdf' : 'application/epub+zip'};base64,${btoa(parts.join(''))}`
   const cover: { color: string; glyph: string; image?: string } =
     imported.cover ?? deriveCover(imported.title)
 
@@ -45,6 +49,7 @@ export async function createBookFromFile(file: File): Promise<Book> {
     blocks: imported.blocks,
     outline: imported.outline,
     file: imported.file,
+    fileData,
     fileUrl: format === 'pdf' ? URL.createObjectURL(file) : undefined,
   }
 }

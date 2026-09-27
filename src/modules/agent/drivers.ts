@@ -1,3 +1,4 @@
+import { accessFetch, isWeb, refreshAccess } from '@/platform/access'
 import type {
   AgentDriver,
   AskOptions,
@@ -141,6 +142,7 @@ export function planSuggestions(prompt: string, ctx: StewardContext): StewardSug
 /* ---------------- 桥连接 ---------------- */
 
 export function bridgeUrl(): string {
+  if (isWeb()) return '/bridge'
   try {
     return localStorage.getItem('shuan.dshUrl') || 'http://127.0.0.1:8790'
   } catch {
@@ -158,7 +160,7 @@ export interface BridgeHealth {
 
 export async function checkDshHealth(): Promise<BridgeHealth> {
   try {
-    const res = await fetch(`${bridgeUrl()}/health`)
+    const res = await accessFetch(`${bridgeUrl()}/health`)
     const data = await res.json()
     return { ok: !!data.ok, version: data.version, api: typeof data.api === 'number' ? data.api : undefined, error: undefined }
   } catch (e) {
@@ -346,13 +348,14 @@ export interface RemoteReply {
  * 助手消息 / 工具调用 / 用量都不从这里返回 —— 它们随 SSE 的 session.event 实时到达
  * （见 modules/chat/session/dsh-events.ts 的映射）。本函数只等这一轮结束。
  */
-export async function sendPrompt(sessionId: string, prompt: string): Promise<RemoteReply> {
-  const res = await fetch(`${bridgeUrl()}/api/prompt`, {
+export async function sendPrompt(sessionId: string, prompt: string, history = ''): Promise<RemoteReply> {
+  const res = await accessFetch(`${bridgeUrl()}/api/prompt`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, prompt }),
+    body: JSON.stringify({ sessionId, prompt, history, requestId: crypto.randomUUID() }),
   })
   const data = await res.json().catch(() => null)
+  if (isWeb()) void refreshAccess().catch(() => {})
   if (res.status === 404) {
     // 旧进程没有 /api/prompt：给出可操作的提示，而不是让它显示成一句 not found
     throw new Error('本地桥是旧版本（没有 /api/prompt 路由）：请在运行桥的终端按 Ctrl-C 后重新 `npm run agent`')
@@ -383,7 +386,7 @@ export interface SessionUsage {
  */
 export async function fetchUsage(sessionId: string): Promise<SessionUsage | null> {
   try {
-    const res = await fetch(`${bridgeUrl()}/api/usage?sessionId=${encodeURIComponent(sessionId)}`)
+    const res = await accessFetch(`${bridgeUrl()}/api/usage?sessionId=${encodeURIComponent(sessionId)}`)
     const data = await res.json().catch(() => null)
     if (!res.ok || !data?.ok || !data.usage) return null
     const u = data.usage
@@ -444,5 +447,5 @@ export function getDriver(id: string): AgentDriver | undefined {
 }
 
 export function listDrivers(): AgentDriver[] {
-  return [...registry.values()]
+  return [...registry.values()].filter((driver) => !isWeb() || driver.kind === 'dsh')
 }

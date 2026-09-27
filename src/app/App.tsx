@@ -1,3 +1,4 @@
+import { canConfigure } from '@/platform/access'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LibraryProvider } from '@/modules/library'
 import { BridgeHost, setShellSection } from '@/modules/chat'
@@ -82,7 +83,7 @@ function Router() {
   else if (section === 'notes') page = <NotesPage />
   else if (section === 'plugins') page = <PluginsPage />
   else if (section === 'skills') page = <SkillsPage onUse={setSkillPrompt} />
-  else if (section === 'settings') page = <SettingsPage />
+  else if (section === 'settings') page = canConfigure() ? <SettingsPage /> : <p>此页面仅对主人账号开放。</p>
 
   return (
     <DevProfiler id="shell">

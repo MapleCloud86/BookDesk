@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { WorkbenchProvider, useWorkbench } from '@/modules/reading/state'
 import { useBook, useLibraryActions } from '@/modules/library'
 import { estimateReadingTime } from '@/modules/library'
@@ -59,6 +59,15 @@ export function bookToDocument(book: Book): WorkbenchDocument {
 /* ---------------- PDF 阅读 ---------------- */
 
 function PdfReading({ book }: { book: Book }) {
+  const [fileUrl, setFileUrl] = useState(book.fileUrl)
+  useEffect(() => {
+    if (!book.fileData) { setFileUrl(book.fileUrl); return }
+    const binary = atob(book.fileData.split(',')[1] || '')
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+    setFileUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [book.fileData, book.fileUrl])
   return (
     <div className={s.pdfRoot}>
       <header className={s.pdfBar}>
@@ -69,11 +78,11 @@ function PdfReading({ book }: { book: Book }) {
         <span className={s.pdfTitle}>{book.title}</span>
         <span className={s.pdfFormat}>PDF</span>
       </header>
-      {book.fileUrl ? (
-        <iframe className={s.pdfFrame} src={book.fileUrl} title={book.title} />
+      {fileUrl ? (
+        <iframe className={s.pdfFrame} src={fileUrl} title={book.title} />
       ) : (
         <div className={s.pdfMissing}>
-          <p>PDF 内容为会话级暂存，刷新后需要重新导入。</p>
+          <p>这本书缺少原始 PDF 文件，请重新导入以保存正文。</p>
           <button className={s.pdfBtn} onClick={() => navigate('#/library')}>
             返回图书馆重新导入
           </button>

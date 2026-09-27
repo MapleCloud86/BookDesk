@@ -232,7 +232,7 @@ export const convNodes: ArchNode[] = [
     icon: 'store',
     path: 'src/modules/chat/session/store.tsx',
     detail:
-      '会话事实源在书案侧：append-only 事件流写 IndexedDB（sessions + session:<id>:events）。事件类型：user.message / assistant.message / tool.call / tool.result / proposal.create / proposal.resolve / batch.applied / batch.undone / error。会话按需创建：startDraft 只进草稿态，第一条 append 才落库成会话（启动时清理历史遗留空会话）。DSH 只作执行引擎。',
+      '会话事实源在书案侧：append-only 事件流：本地/游客写 IndexedDB，Web 主人写服务端 SQLite（sessions + session:<id>:events）。事件类型：user.message / assistant.message / tool.call / tool.result / proposal.create / proposal.resolve / batch.applied / batch.undone / error。会话按需创建：startDraft 只进草稿态，第一条 append 才落库成会话（启动时清理历史遗留空会话）。DSH 只作执行引擎。',
     contract: 'startDraft / append / updateProposal / clearEvents',
     tags: ['append-only', '事实源'],
   },
@@ -398,7 +398,7 @@ export const runtimeNodes: ArchNode[] = [
     icon: 'registry',
     path: 'src/modules/agent/tools.ts',
     detail:
-      '9 个只读工具，全部在浏览器内执行（书库数据在 IndexedDB）、不写数据、不出网：library.search（复用图书馆同一套查询模型）、library.stats、book.get / book.outline / book.content（正文分页 + grep）、notes.list / notes.search、session.recent、ui.state。M2 起由 MCP 暴露给模型原生调用，但执行体仍然是这一份。',
+      '9 个只读工具，全部在当前用户浏览器内执行（游客 IndexedDB，主人由服务端水合）、不写数据、不出网：library.search（复用图书馆同一套查询模型）、library.stats、book.get / book.outline / book.content（正文分页 + grep）、notes.list / notes.search、session.recent、ui.state。M2 起由 MCP 暴露给模型原生调用，但执行体仍然是这一份。',
     contract: 'runTool(call, env) → ToolResult',
     tags: ['只读', '浏览器内执行'],
   },
@@ -488,13 +488,13 @@ export const runtimeNodes: ArchNode[] = [
   },
   {
     id: 'rt-bridge',
-    name: '本地桥',
-    en: 'dsh-bridge.mjs',
+    name: 'Web 网关与本地桥',
+    en: 'web-server · dsh-bridge',
     kind: 'runtime',
     icon: 'command',
     path: 'server/dsh-bridge.mjs',
     detail:
-      '浏览器不能拉进程也不能收推送，故由 Node 桥代劳；npm start 同时管理前端和桥的启动与退出：维护独立 DSH_HOME 与独立 API Key；一条 SSE 下行承担工具调用与会话事件，上行是普通 POST。附带 SHUAN_DSH_STUB=1 的冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮，含一次真实工具调用）。',
+      'Web 入口由 server/web-server.mjs 管理预设主人登录、匿名游客、身份绑定、每日十次额度及私有存储；server/web-runtimes.mjs 为每个身份隔离桥进程、DSH_HOME 与 workspace，内部工具接口不对外公开。浏览器不能拉进程，由 Node 桥代劳；npm start 同时管理前端和桥的启动与退出：维护独立 DSH_HOME 与独立 API Key；一条 SSE 下行承担工具调用与会话事件，上行是普通 POST。附带 SHUAN_DSH_STUB=1 的冒烟模式（不调模型、不起 dsh，但按真实事件形状跑完一轮，含一次真实工具调用）。',
     contract: 'GET /health · GET|POST /config · POST /api/prompt · GET /api/usage · GET /api/stream · POST /tool-call · POST /api/tool-result',
     tags: ['127.0.0.1:8790', 'API v3'],
   },
@@ -602,18 +602,18 @@ export const dataNodes: ArchNode[] = [
     icon: 'store',
     path: 'src/modules/library/store.tsx',
     detail:
-      '书库 reducer + 派生选择器（筛选 / 排序 / 分组 / 统计）。启动异步水合 IndexedDB 快照，变更防抖落库；浏览偏好（filters / filterJoin / sort / groupBy / view / search）单独存 library:prefs 小键并在启动时覆盖快照，即使大快照写失败也不会「每次进来都刷新」；旧版单关键字排序与 smartCategory 自动迁移。',
+      '书库 reducer + 派生选择器（筛选 / 排序 / 分组 / 统计）。启动按身份水合本地或服务端快照，变更防抖落库；浏览偏好（filters / filterJoin / sort / groupBy / view / search）单独存 library:prefs 小键并在启动时覆盖快照，即使大快照写失败也不会「每次进来都刷新」；旧版单关键字排序与 smartCategory 自动迁移。',
     contract: 'hydrate / merge-snapshot / set-filters / set-sort / set-group',
   },
   {
     id: 'shuan-db',
-    name: 'IndexedDB',
-    en: 'lib · db.ts',
+    name: '身份隔离存储',
+    en: 'IndexedDB · SQLite',
     kind: 'data',
     icon: 'layers',
     path: 'src/platform/storage/kv.ts',
     detail:
-      '库 shuan-db（kv 存储），键位：library（书库快照：书籍 / 分类 / 批注 / 查询条件）、library:prefs（浏览偏好：筛选 / 分组 / 排序 / 视图 / 搜索词）、library:shelf（3D 书架视角）、sessions（会话列表）、session:<id>:events（每个会话的 append-only 事件流）。容量数百 MB，容纳正文与封面 data URL。',
+      '本地库 shuan-db、Web 游客库 shuan-guest-db（kv 存储）；Web 主人使用服务端 SQLite，启动失败不回退为空库，写入校验版本避免跨设备覆盖。书籍原文件随快照保存。键位：library（书库快照：书籍 / 分类 / 批注 / 查询条件）、library:prefs（浏览偏好：筛选 / 分组 / 排序 / 视图 / 搜索词）、library:shelf（3D 书架视角）、sessions（会话列表）、session:<id>:events（每个会话的 append-only 事件流）。容量数百 MB，容纳正文与封面 data URL。',
     contract: 'loadLibrarySnapshot / saveLibrarySnapshot / loadKey / saveKey',
     tags: ['shuan-db', 'kv'],
   },
@@ -625,7 +625,7 @@ export const dataNodes: ArchNode[] = [
     icon: 'registry',
     path: 'src/platform/theme.tsx · src/modules/agent/trust.ts',
     detail:
-      '轻量偏好：主题（纸 / 墨）、信任档、本地桥地址覆盖。阅读与对话的宽度偏好（shuan.reader / shuan.chatWidth）由对话与轨迹层的「宽度把手」节点负责，此处不重复。书库与会话主体都在 IndexedDB。',
+      '轻量偏好：主题（纸 / 墨）、信任档、本地桥地址覆盖。阅读与对话的宽度偏好（shuan.reader / shuan.chatWidth）由对话与轨迹层的「宽度把手」节点负责，此处不重复。书库与会话主体：游客 IndexedDB，Web 主人 SQLite。',
     contract: 'shuan.theme / shuan.trust / shuan.dshUrl',
   },
   {
@@ -831,11 +831,14 @@ export const stackNodes: ArchNode[] = [
     { path: 'src/modules/chat/Markdown.tsx', tags: ['零依赖'] }),
 
   // 存储
+  stack('sqlite', '数据与持久化', 'SQLite', 'node:sqlite', 'layers', 'Node.js 24 内置',
+    'Web 单机持久化：主人书库与对话、密码哈希、会话令牌摘要、每日额度；事务与版本检查防止静默覆盖，游客正文不写入主人数据库。',
+    { path: 'server/web-store.mjs', tags: ['服务端', '仅主人正文'] }),
   stack('idb', '存储', 'idb', 'idb', 'store', dep('idb'),
-    'IndexedDB 轻封装：书库快照与浏览偏好的持久化（library / library:prefs / library:shelf / sessions / session:<id>:events），含旧 localStorage 自动迁移；写失败会回传布尔值，界面据此显示「未保存」角标。',
+    '平台存储适配：游客 IndexedDB、Web 主人服务端 SQLite；书库快照与浏览偏好的持久化（library / library:prefs / library:shelf / sessions / session:<id>:events），含旧 localStorage 自动迁移；写失败会回传布尔值，界面据此显示「未保存」角标。',
     { path: 'src/platform/storage/kv.ts', contract: 'loadLibrarySnapshot() / saveLibrarySnapshot() / loadKey / saveKey' }),
   stack('localstorage', '存储', 'localStorage', 'Web Storage', 'store', '原生',
-    '仅存轻量偏好：主题（纸 / 墨）、阅读页字号、宽度与翻页模式、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体都在 IndexedDB。',
+    '仅存轻量偏好：主题（纸 / 墨）、阅读页字号、宽度与翻页模式、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体：游客 IndexedDB，Web 主人 SQLite。',
     { path: 'src/platform/' }),
 
   // Agent 与 DSH
@@ -899,7 +902,7 @@ export const flows: Flow[] = [
       { label: '建议落地', en: 'propose_actions → 信任档' },
       { label: '撤销', en: 'inverse action' },
     ],
-    note: '桥从仓库内发布代码安装的项目依赖启动固定版本 DSH，使用项目独立配置和工作目录。一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在浏览器（书库数据在 IndexedDB），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
+    note: 'Web 网关先验证身份与每日额度，再分发到用户专属桥；主人不限每日次数，游客默认十次。运行时回收后首轮附带浏览器持有的近期对话摘录。桥从仓库内发布代码安装的项目依赖启动固定版本 DSH，使用项目独立配置和工作目录。一轮只提交一次用户消息：多步、工具调用与用量都在 DSH 侧，书案经 SSE 把事件收回来映射成自己的事件流（append-only 仍是事实源）。工具的执行仍在当前用户浏览器（书库按身份水合），桥只是把调用转过去。写动作相反 —— 模型只能提交建议，落不落地由书案的信任档决定，删除类必须确认。',
   },
   {
     id: 'usage-flow',
@@ -953,10 +956,10 @@ export const flows: Flow[] = [
     steps: [
       { label: '书库状态', en: 'reducer' },
       { label: '会话事件', en: 'append-only' },
-      { label: 'IndexedDB', en: 'library · prefs · sessions · events', accent: true },
+      { label: '身份隔离存储', en: '游客 IndexedDB · 主人 SQLite', accent: true },
       { label: '备份 JSON', en: 'buildBackup' },
       { label: '恢复 / 合并', en: 'parseBackup' },
     ],
-    note: '书库快照、浏览偏好（library:prefs，含搜索词）、3D 书架视角（library:shelf）与会话事件流防抖落进 IndexedDB（防抖 150–400ms）；偏好独立成小键，大快照写失败也不影响「进来即还原」。注意两条链的边界不同：**备份 JSON 只打包书库（书籍 / 分类 / 批注 / 查询条件）**，不含会话事件、浏览偏好与信任档；导出会剥离会话态文件 URL，导入时校验字段与运算符白名单，旧版快照自动迁移。',
+    note: '书库快照、浏览偏好（library:prefs，含搜索词）、3D 书架视角（library:shelf）与会话事件流按身份保存到 IndexedDB 或服务端 SQLite（防抖 150–400ms）；偏好独立成小键，大快照写失败也不影响「进来即还原」。注意两条链的边界不同：**备份 JSON 只打包书库（书籍 / 分类 / 批注 / 查询条件）**，不含会话事件、浏览偏好与信任档；设置页另提供完整数据导出及首次迁移，包含书库、原文件、对话和平台 kv 数据。导出会剥离会话态文件 URL，导入时校验字段与运算符白名单，旧版快照自动迁移。',
   },
 ]

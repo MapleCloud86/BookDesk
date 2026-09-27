@@ -65,7 +65,7 @@ const API_VERSION = 3
 const TOOL_TIMEOUT_MS = Number(process.env.SHUAN_TOOL_TIMEOUT_MS || 30_000)
 /* ---------- 独立配置 ---------- */
 
-const DEFAULT_MODEL = 'deepseek-v4-flash'
+const DEFAULT_MODEL = process.env.SHUAN_WEB_MODEL || 'deepseek-v4-flash'
 
 function configFile(home) {
   return path.join(home, '_shuan.json')

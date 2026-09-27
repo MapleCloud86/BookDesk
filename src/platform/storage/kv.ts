@@ -1,3 +1,4 @@
+import { accessFetch, currentAccess, isWeb } from '@/platform/access'
 import { openDB, type IDBPDatabase } from 'idb'
 
 /* ============================================================
@@ -14,7 +15,7 @@ let dbPromise: Promise<IDBPDatabase> | null = null
 
 function open(): Promise<IDBPDatabase> {
   if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, DB_VERSION, {
+    dbPromise = openDB(isWeb() ? 'shuan-guest-db' : DB_NAME, DB_VERSION, {
       upgrade(db) {
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
       },
@@ -25,6 +26,7 @@ function open(): Promise<IDBPDatabase> {
 
 /** 读一个键；失败或不存在返回 null（不抛错，调用方按「没有数据」处理） */
 export async function loadKey<T>(key: string): Promise<T | null> {
+  if (currentAccess().role === 'owner') return (remote.get(key)?.value as T) ?? null
   try {
     const db = await open()
     return ((await db.get(STORE, key)) as T) ?? null
@@ -35,6 +37,7 @@ export async function loadKey<T>(key: string): Promise<T | null> {
 
 /** 写一个键；返回是否成功（配额不足等会返回 false，调用方据此提示用户） */
 export async function saveKey(key: string, value: unknown): Promise<boolean> {
+  if (currentAccess().role === 'owner') return saveRemote(key, value)
   try {
     const db = await open()
     await db.put(STORE, value, key)
@@ -45,6 +48,7 @@ export async function saveKey(key: string, value: unknown): Promise<boolean> {
 }
 
 export async function deleteKey(key: string): Promise<boolean> {
+  if (currentAccess().role === 'owner') return saveRemote(key, null)
   try {
     const db = await open()
     await db.delete(STORE, key)
@@ -52,4 +56,57 @@ export async function deleteKey(key: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+
+const drafts = new Map<string, unknown>()
+const remote = new Map<string, { value: unknown; version: number }>()
+let pending: Promise<unknown> = Promise.resolve()
+let remoteError = ''
+export async function prepareStorage(): Promise<void> {
+  if (currentAccess().role !== 'owner') return
+  const res = await accessFetch('/api/owner/snapshot')
+  if (!res.ok) throw new Error('私人书库读取失败，请重试；未改动已有数据')
+  const snapshot = await res.json() as Record<string, { value: unknown; version: number }>
+  remote.clear()
+  for (const [key, entry] of Object.entries(snapshot)) remote.set(key, entry)
+}
+function saveRemote(key: string, value: unknown): Promise<boolean> {
+  // 同页依次写入，跨页用服务端版本拒绝静默覆盖。
+  const copy = structuredClone(value)
+  drafts.set(key, copy)
+  const task = pending.then(async () => {
+    try {
+      if (remoteError) return false
+      const version = remote.get(key)?.version ?? 0
+      const res = await accessFetch(`/api/owner/kv?key=${encodeURIComponent(key)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: copy, version }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || '服务端保存失败')
+      remote.set(key, { value: copy, version: data.version })
+      return true
+    } catch (error) {
+      remoteError = `${String((error as Error).message)}。请先导出当前数据，再刷新重试。`
+      window.dispatchEvent(new CustomEvent('shuan-storage-error', { detail: remoteError }))
+      return false
+    }
+  })
+  pending = task
+  return task
+}
+export async function flushStorage(): Promise<void> {
+  await pending
+  if (remoteError) throw new Error(remoteError)
+}
+
+export async function exportStorage(): Promise<Record<string, unknown>> {
+  await pending
+  if (currentAccess().role === 'owner') return { ...Object.fromEntries([...remote].map(([key, entry]) => [key, entry.value])), ...Object.fromEntries(drafts) }
+  const db = await open()
+  const tx = db.transaction(STORE)
+  const keys = await tx.store.getAllKeys()
+  const values = await tx.store.getAll()
+  await tx.done
+  return Object.fromEntries(keys.map((key, index) => [String(key), values[index]]))
 }

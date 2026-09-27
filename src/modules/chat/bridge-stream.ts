@@ -1,3 +1,4 @@
+import { accessFetch, streamIdentity } from '@/platform/access'
 import { bridgeUrl } from '@/modules/agent'
 import type { DshEvent } from './session/dsh-events'
 
@@ -46,7 +47,7 @@ export function setSessionHandlers(next: SessionHandlers | null): void {
  */
 export function connectBridgeStream(onStatus?: (status: 'open' | 'error') => void): () => void {
   const base = bridgeUrl()
-  const es = new EventSource(`${base}/api/stream`)
+  const es = new EventSource(`${base}/api/stream${streamIdentity()}`)
   source = es
   es.addEventListener('open', () => onStatus?.('open'))
   es.addEventListener('error', () => onStatus?.('error'))
@@ -86,7 +87,7 @@ async function runToolRequest(base: string, event: MessageEvent): Promise<void> 
 
   const reply = async (result: ToolReply) => {
     try {
-      await fetch(`${base}/api/tool-result`, {
+      await accessFetch(`${base}/api/tool-result`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ callId, ...result }),

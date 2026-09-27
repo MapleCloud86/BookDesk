@@ -1,3 +1,4 @@
+import { accessFetch, isWeb } from '@/platform/access'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/platform/ui/button'
@@ -36,7 +37,7 @@ export function StewardSettingsForm({ onChanged }: { onChanged?: () => void }) {
 
   const load = async () => {
     try {
-      const r = await fetch(`${bridgeUrl()}/config`)
+      const r = await accessFetch(`${bridgeUrl()}/config`)
       const d = (await r.json()) as ConfigView
       if (d.home) setHome(d.home)
       setModel(d.model || 'deepseek-v4-flash')
@@ -56,7 +57,7 @@ export function StewardSettingsForm({ onChanged }: { onChanged?: () => void }) {
     setBusy(true)
     setMsg('')
     try {
-      const r = await fetch(`${bridgeUrl()}/config`, {
+      const r = await accessFetch(`${bridgeUrl()}/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -72,7 +73,7 @@ export function StewardSettingsForm({ onChanged }: { onChanged?: () => void }) {
       const h = await checkDshHealth()
       setMsg(
         h.ok
-          ? `✓ 已保存到独立运行目录，连接成功（模型 ${d.model}）`
+          ? `✓ 已保存${isWeb() ? "到服务端" : "到独立运行目录"}，连接成功（模型 ${d.model}）`
           : '已保存，但桥还连不上——请确认桥已用该目录重启（npm run agent）',
       )
       if (h.ok) toast.success('DeepSeek Harness 独立运行已就绪')
@@ -86,7 +87,7 @@ export function StewardSettingsForm({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-3">
-      <div>
+      {!isWeb() && <div>
         <p className="mb-1 text-xs font-medium text-muted-foreground">DSH 运行目录（独立）</p>
         <Input
           value={home}
@@ -96,7 +97,7 @@ export function StewardSettingsForm({ onChanged }: { onChanged?: () => void }) {
         <p className="mt-1 text-[11px] text-muted-foreground">
           留空时使用桥默认：<span className="font-mono">./agent/dsh-home</span>
         </p>
-      </div>
+      </div>}
       <div>
         <p className="mb-1 text-xs font-medium text-muted-foreground">模型</p>
         <Input value={model} onChange={(e) => setModel(e.target.value)} />
