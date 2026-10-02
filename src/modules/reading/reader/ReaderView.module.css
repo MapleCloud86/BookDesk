@@ -10,121 +10,6 @@
   background: var(--bg-reader);
 }
 
-/* ---------- 工具条 ---------- */
-.toolbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 46px;
-  padding: 0 var(--sp-4);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in oklch, var(--surface) 82%, transparent);
-  backdrop-filter: blur(6px);
-  z-index: 2;
-}
-
-.toolbarLeft {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--text-2);
-}
-
-.toolBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  color: var(--text-2);
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-.toolBtn:hover {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-.scale {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  min-width: 34px;
-  text-align: center;
-}
-
-.focusBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--r-full);
-  border: 1px solid var(--line);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--text-2);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-.focusBtn:hover {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-.focusOn {
-  border-color: var(--accent);
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-}
-
-/* ---------- 双语开关 ---------- */
-.bilingualBtn {
-  height: 26px;
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-full);
-  border: 1px solid var(--line);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--text-2);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-.bilingualBtn:hover {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-.bilingualOn {
-  border-color: var(--accent);
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-}
-
-.transStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-3);
-}
-/* 运行中的脉冲点：与左栏会话运行指示同一个动效（令牌定义见 styles/base.css） */
-.pendingDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--structural);
-  animation: var(--anim-pending-dot);
-}
-.transRetry {
-  font-size: var(--text-xs);
-  color: var(--accent-strong);
-  padding: 2px 6px;
-  border-radius: var(--r-sm);
-}
-.transRetry:hover {
-  background: var(--accent-soft);
-}
-
 /* ---------- 滚动区 ---------- */
 .scroll {
   flex: 1;
@@ -175,14 +60,6 @@
   max-height: calc(var(--page-height, 60vh) - var(--sp-8) * 2);
   object-fit: contain;
 }
-.modeSelect {
-  font-size: var(--text-xs);
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text-2);
-}
 .pagination {
   flex: none;
   display: flex;
@@ -212,14 +89,7 @@
   font-family: var(--font-mono);
   color: var(--text-3);
 }
-@media (max-width: 700px) {
-  .toolbar {
-    height: auto;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-    padding-block: var(--sp-2);
-  }
-}
+
 
 /* 正文列：居中、宽度可拖拽（maxWidth 由内联样式控制）
    数值与 DSH AppFrame 的列边界一致：过渡 .3s / cubic-bezier(.4,0,.2,1)，拖拽中禁用过渡 */
@@ -290,8 +160,8 @@
 
 .doc {
   padding: clamp(var(--sp-6), 6vw, var(--sp-8)) clamp(var(--sp-5), 6vw, var(--sp-7));
-  font-family: var(--font-serif);
-  line-height: 1.9;
+  font-family: var(--reader-font, system-ui);
+  line-height: var(--reader-line-height, 1.8);
   color: var(--text);
 }
 
@@ -394,15 +264,16 @@
 
 /* ---------- 正文块 ---------- */
 .heading {
-  font-family: var(--font-serif);
+  font-family: inherit;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  line-height: 1.4;
+  letter-spacing: normal;
   margin: 0;
   scroll-margin-top: 24px;
 }
 
 .heading[data-level='1'] {
-  font-size: 1.5em;
+  font-size: var(--reader-heading-size);
   margin-top: 2.3em;
   margin-bottom: 0.85em;
 }
@@ -417,13 +288,13 @@
 }
 
 .heading[data-level='2'] {
-  font-size: 1.22em;
+  font-size: var(--reader-subheading-size);
   margin-top: 1.8em;
   margin-bottom: 0.7em;
 }
 
 .para {
-  margin: 0 0 1.15em;
+  margin: 0 0 var(--reader-paragraph-gap);
 }
 
 .quote {
@@ -654,7 +525,7 @@
 }
 
 .doc[data-kind='book'] {
-  line-height: 2.05;
+  line-height: var(--reader-line-height, 1.8);
 }
 .doc[data-kind='book'] .title {
   text-align: center;
@@ -662,8 +533,9 @@
 .doc[data-kind='book'] .subtitle {
   text-align: center;
 }
-.doc[data-kind='book'] .para {
-  text-indent: 2em;
+.doc[data-kind='book'] .para[data-cjk] {
+  text-indent: var(--reader-indent);
+  text-align: justify;
 }
 
 .doc[data-kind='article'] > .para:first-of-type::first-letter {
@@ -675,3 +547,26 @@
   padding: 0.05em 0.12em 0 0;
   color: var(--accent);
 }
+
+
+/* 原书只贡献层次与对齐语义；字号、边距与字体由阅读器统一。 */
+.doc[data-kind='book'] .title { font-family: inherit; font-size: var(--reader-title-size); line-height: 1.4; }
+.doc[data-kind='book'] .kicker, .doc[data-kind='book'] .tags { display: none; }
+.doc[data-kind='book'] .meta { justify-content: center; }
+.doc[data-kind='book'] .subtitle { display: none; }
+.doc[data-kind='book'] .heading[data-level='1']::before { display: none; }
+.doc[data-kind='book'] .figure { border: 0; background: transparent; padding: 0; }
+.doc[data-kind='book'] .para[data-role], .doc[data-kind='book'] .para[data-align] { text-indent: 0; }
+.doc[data-kind='book'] .para[data-align='center'] { text-align: center; }
+.doc[data-kind='book'] .para[data-align='right'] { text-align: right; }
+.doc .para[data-role='title'] { font-size: var(--reader-heading-size); font-weight: 600; line-height: 1.4; margin-block: var(--sp-5); break-inside: avoid; break-after: avoid; }
+.doc .para[data-role='subtitle'] { font-size: var(--reader-subheading-size); font-weight: 600; line-height: 1.5; margin-block: var(--sp-4); break-inside: avoid; break-after: avoid; }
+.doc .para[data-role='epigraph'] { color: var(--text-2); margin-block: var(--sp-3); }
+.doc .para[data-role='caption'] { color: var(--text-3); font-size: var(--text-sm); }
+
+
+.paged .docFoot { break-before: avoid; break-inside: avoid; }
+
+/* 原页标记只属于 PDF，正文仍使用同一块渲染与分页规则。 */
+.sourcePage { display: block; color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-xs); margin: var(--sp-3) 0 var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); break-inside: avoid; break-after: avoid; }
+.sourcePage:hover { color: var(--accent); border-color: var(--accent); }

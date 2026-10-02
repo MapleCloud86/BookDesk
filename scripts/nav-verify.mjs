@@ -10,7 +10,7 @@
    用独立浏览器上下文（不碰用户本地数据）。发现问题以非零码退出。 */
 import { chromium } from 'playwright-core'
 import { verifyInspector } from './inspector-verify.mjs'
-import { verifyReader, verifyBilingual } from './reader-verify.mjs'
+import { verifyReader, verifyBilingual, verifyTypography, verifyReadingActions } from './reader-verify.mjs'
 import { readdirSync, mkdtempSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -127,7 +127,9 @@ try {
   }
 
   await verifyInspector(page, url)
+  await verifyReadingActions(page, url)
   await verifyReader(page, url)
+  await verifyTypography(page, url)
   await verifyBilingual(page, url)
 
   console.log('=== 页面错误总数:', errors.length, '===')

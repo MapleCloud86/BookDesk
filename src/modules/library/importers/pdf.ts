@@ -2,8 +2,7 @@ import type { BookImporter, ImportedBook } from '../types'
 import { deriveCover } from '../books'
 
 /* ============================================================
-   PDF 导入器：记录元数据并生成会话级对象 URL（阅读用）
-   全文抽取留作扩展点（可接入 pdf.js 等）。
+   PDF 导入器：提取基础元数据；导入宿主在原文件编码后完成首轮正文与封面准备。
    ============================================================ */
 
 export const pdfImporter: BookImporter = {

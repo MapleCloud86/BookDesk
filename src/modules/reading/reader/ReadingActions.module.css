@@ -1,0 +1,14 @@
+.toolbar { position: relative; flex: none; display: flex; align-items: center; height: var(--topbar-h); padding-inline: var(--sp-4); border-bottom: 1px solid var(--line); background: var(--surface); z-index: 2; }
+.root { position: absolute; left: var(--sp-4); top: 50%; transform: translateY(-50%); display: flex; max-width: calc(100% - var(--sp-8) - var(--reader-focus-width)); z-index: 1; }
+.focus { margin-left: auto; display: inline-flex; flex: none; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-full); color: var(--text-2); font-size: var(--text-xs); }
+.focus:hover { background: var(--surface-2); color: var(--text); }
+.focusOn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.panel { background: var(--surface); color: var(--text); border-color: var(--line); }
+.mode { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--text-sm); }
+.mode select { padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
+.status { position: absolute; left: 0; top: calc(100% + var(--sp-2)); display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
+.status:has(button), .status:has(.dot) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2); box-shadow: var(--shadow-2); }
+.status span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.status button { color: var(--accent-strong); }
+.dot { width: var(--sp-1); height: var(--sp-1); border-radius: var(--r-full); background: var(--structural); animation: var(--anim-pending-dot); }
+@media (max-width: 720px) { .toolbar { padding-inline: var(--sp-2); } .root { left: var(--sp-2); max-width: calc(100% - var(--sp-5) - var(--reader-focus-width)); } }

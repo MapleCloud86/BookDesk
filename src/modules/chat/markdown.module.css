@@ -130,9 +130,6 @@
   outline: none;
   text-decoration: underline var(--cv-brand);
 }
-.link:focus-visible {
-  box-shadow: 0 0 0 2px var(--cv-brand);
-}
 
 .image {
   max-width: 100%;
@@ -201,10 +198,6 @@
   margin: 16px 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-}
-.tableScroll:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--cv-brand);
 }
 
 .table {

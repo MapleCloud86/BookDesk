@@ -1,0 +1,8 @@
+.dialog { gap: var(--sp-4); padding: var(--sp-6); border-radius: var(--r-lg); }
+.title { overflow-wrap: anywhere; }
+.status { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-sm); color: var(--text-2); }
+.pulse { width: var(--sp-2); height: var(--sp-2); flex: none; border-radius: var(--r-full); background: var(--accent); animation: var(--anim-pending-dot); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.detail { color: var(--text-2); font-size: var(--text-xs); }
+.detail summary { cursor: pointer; }
+.detail pre { max-height: calc(var(--sp-6) * 4); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--sp-2) 0; font-family: var(--font-mono); }

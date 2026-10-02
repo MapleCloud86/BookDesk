@@ -84,3 +84,20 @@ test('错误迁移文件不污染空私人空间', () => {
   assert.deepEqual(db.snapshot(), {})
   db.close()
 })
+
+test('列表与图注译文键可随完整备份导入和重启恢复，非法键仍拒绝', () => {
+  const db = create()
+  const key = 'translate:zh-CN:book-test:figure#0'
+  const translation = { src: 'An illustration.', text: '一幅插图。' }
+  db.importEmpty({ library: { books: [] }, sessions: [], [key]: translation })
+  assert.deepEqual(db.read(key).value, translation)
+  const file = db.file
+  db.close()
+  const reopened = new WebStore(file)
+  assert.deepEqual(reopened.snapshot()[key].value, translation)
+  for (const invalid of ['', '../library', 'bad/key', 'bad key', 'x'.repeat(201)]) {
+    assert.throws(() => reopened.importEmpty({ library: { books: [] }, sessions: [], [invalid]: {} }), /备份键无效/)
+  }
+  assert.deepEqual(reopened.read(key).value, translation)
+  reopened.close()
+})

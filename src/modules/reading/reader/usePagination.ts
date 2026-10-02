@@ -17,17 +17,19 @@ function capture(viewport: HTMLElement, paged: boolean): Position | null {
   return null
 }
 
-export function usePagination({ viewportRef, mode, documentId, progress, fontScale, width, onProgress }: {
+export function usePagination({ viewportRef, mode, documentId, progress, fontScale, width, typography, onProgress }: {
   viewportRef: RefObject<HTMLDivElement>
   mode: ReadingMode
   documentId: string
   progress: number
   fontScale: number
   width: number
+  typography: string
   onProgress: (value: number) => void
 }) {
   const [pagination, setPagination] = useState({ page: 0, pages: 1 })
   const position = useRef<Position | null>(null)
+  const restoredOffset = useRef<{ left: number; top: number } | null>(null)
   const savedProgress = useRef(progress)
   const reportedProgress = useRef<number | null>(null)
   const progressCallback = useRef(onProgress)
@@ -50,7 +52,12 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     const max = viewport.scrollHeight - viewport.clientHeight
     const p = paged ? (pages > 1 ? page / (pages - 1) : 0) : (max > 0 ? viewport.scrollTop / max : 0)
     savedProgress.current = Math.max(0, Math.min(1, p))
-    position.current = capture(viewport, paged)
+    const restored = restoredOffset.current
+    // 重排只是把旧段落所在页对齐；该页可能多出上一段的尾行，不能把它当成新阅读位置。
+    if (!position.current || !restored || Math.abs(restored.left - viewport.scrollLeft) > 1 || Math.abs(restored.top - viewport.scrollTop) > 1) {
+      restoredOffset.current = null
+      position.current = capture(viewport, paged)
+    }
     setPagination((old) => old.page === page && old.pages === pages ? old : { page, pages })
     if (reportedProgress.current !== savedProgress.current) {
       reportedProgress.current = savedProgress.current
@@ -67,6 +74,7 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
       savedProgress.current = progress
       reportedProgress.current = null
       position.current = null
+      restoredOffset.current = null
     }
     let active = true
     const restore = () => {
@@ -93,6 +101,7 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
       } else {
         viewport.scrollTo({ top: savedProgress.current * (viewport.scrollHeight - viewport.clientHeight), left: 0, behavior: 'instant' })
       }
+      restoredOffset.current = { left: viewport.scrollLeft, top: viewport.scrollTop }
       viewport.style.setProperty('--page-height', `${article.clientHeight}px`)
       onScroll()
     }
@@ -101,23 +110,25 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     const observer = new ResizeObserver(restore)
     observer.observe(viewport)
     observer.observe(article)
-    viewport.addEventListener('reader-location', onScroll)
+    const locate = () => { restoredOffset.current = null; onScroll() }
+    viewport.addEventListener('reader-location', locate)
     viewport.addEventListener('load', restore, true)
     void window.document.fonts.ready.then(restore)
     return () => {
       active = false
       realignRef.current = () => {}
       observer.disconnect()
-      viewport.removeEventListener('reader-location', onScroll)
+      viewport.removeEventListener('reader-location', locate)
       viewport.removeEventListener('load', restore, true)
     }
     // progress 由本 hook 回写，只在换书时恢复，不能每次进度变化都重新定位。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documentId, paged, fontScale, width, viewportRef, onScroll])
+  }, [documentId, paged, fontScale, width, typography, viewportRef, onScroll])
 
   const goToPage = useCallback((index: number) => {
     const viewport = viewportRef.current
     if (!viewport || !paged) return
+    restoredOffset.current = null
     const stride = pageStride(viewport)
     const last = Math.max(0, Math.round((viewport.scrollWidth - viewport.clientWidth) / stride))
     viewport.scrollTo({ left: Math.max(0, Math.min(last, index)) * stride, top: 0, behavior: 'instant' })
@@ -130,6 +141,8 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     if (!viewport) return
     const turn = (direction: number) => goToPage(Math.round(viewport.scrollLeft / pageStride(viewport)) + direction)
     const onKey = (event: KeyboardEvent) => {
+      // 原版覆盖层保留阅读器挂载，但此时快捷键不应翻动隐藏的正文。
+      if (getComputedStyle(viewport).visibility === 'hidden') return
       const target = event.target as HTMLElement
       if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
       if (target.closest('button') && !target.closest('[aria-label="翻页"]')) return

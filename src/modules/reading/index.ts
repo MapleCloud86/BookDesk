@@ -12,6 +12,7 @@
    ============================================================ */
 
 export { ReadingView, bookToDocument } from './ReadingView'
+export { ReadingEntryProvider } from './ReadingEntry'
 
 /** 阅读工作台状态（批注面板等需要知道"当前是哪篇文档"） */
 export { WorkbenchProvider, useWorkbench } from './state'

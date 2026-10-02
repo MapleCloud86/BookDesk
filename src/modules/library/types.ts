@@ -16,7 +16,7 @@ export interface BookCover {
   glyph: string
   /** 2D 卡片封面渐变（可选） */
   gradient?: string
-  /** 真实封面图（data URL；导入 EPUB 时从 OPF 提取） */
+  /** 真实封面图（data URL；EPUB 从 OPF 提取，PDF 默认取第一页） */
   image?: string
 }
 
@@ -39,8 +39,9 @@ export interface Book {
   /** 阅读进度 0..1 */
   progress: number
   rating?: number
-  /** 阅读内容（text 与导入的 epub 有；pdf 无） */
+  /** 阅读内容（PDF 正文是可重新生成的衍生结果，原文件始终保留） */
   blocks?: Block[]
+  pdfReading?: PdfReadingMetadata
   outline?: OutlineItem[]
   references?: WorkbenchDocument['references']
   /** 原始文件（导入的 epub/pdf；fileUrl 为会话级对象 URL，不持久化） */
@@ -48,6 +49,20 @@ export interface Book {
   fileUrl?: string
   /** 原文件 data URL，随快照持久化；不依赖会话级对象地址。 */
   fileData?: string
+}
+
+export interface PdfReadingMetadata {
+  version: number
+  sourceHash: string
+  pageCount: number
+  unsupportedPages: number[]
+}
+
+export interface PdfReadingResult {
+  coverImage?: string
+  blocks: Block[]
+  outline: OutlineItem[]
+  metadata: PdfReadingMetadata
 }
 
 export interface Category {

@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { Theme, WorkbenchDocument } from '@/platform/contracts'
 import { getTheme, setTheme } from '@/platform/theme'
-import { clampWidth, loadReaderPrefs, saveReaderPrefs, type ReadingMode } from '@/platform/prefs'
+import { clampWidth, clampFontScale, normalizeReaderFont, normalizeReaderLineHeight, loadReaderPrefs, saveReaderPrefs, type ReaderFont, type ReaderLineHeight, type ReadingMode } from '@/platform/prefs'
 
 /* ============================================================
    书案 · 运行时状态
@@ -19,6 +19,8 @@ export interface WorkbenchState {
   activeDocumentId: string | null
   theme: Theme
   fontScale: number
+  readerFont: ReaderFont
+  lineHeight: ReaderLineHeight
   readingMode: ReadingMode
   /** 正文栏宽度偏好（px；null = 按容器自适应） */
   readerWidth: number | null
@@ -43,6 +45,8 @@ export type WorkbenchAction =
   | { type: 'jump-to-annotation'; id: string }
   | { type: 'set-theme'; theme: Theme }
   | { type: 'set-font-scale'; scale: number }
+  | { type: 'set-reader-font'; font: ReaderFont }
+  | { type: 'set-line-height'; height: ReaderLineHeight }
   | { type: 'set-reading-mode'; mode: ReadingMode }
   | { type: 'set-reader-width'; width: number | null }
   | { type: 'set-bilingual'; on: boolean }
@@ -65,7 +69,11 @@ function reducer(state: WorkbenchState, action: WorkbenchAction): WorkbenchState
     case 'set-theme':
       return { ...state, theme: action.theme }
     case 'set-font-scale':
-      return { ...state, fontScale: action.scale }
+      return { ...state, fontScale: clampFontScale(action.scale) }
+    case 'set-reader-font':
+      return { ...state, readerFont: normalizeReaderFont(action.font) }
+    case 'set-line-height':
+      return { ...state, lineHeight: normalizeReaderLineHeight(action.height) }
     case 'set-reading-mode':
       return { ...state, readingMode: action.mode }
     case 'set-reader-width':
@@ -116,6 +124,8 @@ export function WorkbenchProvider({
       activeDocumentId: documents[0]?.id ?? null,
       theme: getTheme(),
       fontScale: loadReaderPrefs().fontScale,
+      readerFont: loadReaderPrefs().font,
+      lineHeight: loadReaderPrefs().lineHeight,
       readingMode: loadReaderPrefs().mode,
       readerWidth: loadReaderPrefs().width,
       bilingual: loadReaderPrefs().bilingual,
@@ -140,11 +150,13 @@ export function WorkbenchProvider({
   useEffect(() => {
     saveReaderPrefs({
       fontScale: state.fontScale,
+      font: state.readerFont,
+      lineHeight: state.lineHeight,
       width: state.readerWidth,
       mode: state.readingMode,
       bilingual: state.bilingual,
     })
-  }, [state.fontScale, state.readerWidth, state.readingMode, state.bilingual])
+  }, [state.fontScale, state.readerWidth, state.readingMode, state.bilingual, state.readerFont, state.lineHeight])
 
   const activeDocument =
     state.documents.find((d) => d.id === state.activeDocumentId) ?? null

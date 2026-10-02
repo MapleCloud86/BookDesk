@@ -5,10 +5,16 @@
    ============================================================ */
 
 export type ReadingMode = 'paged' | 'scroll'
+export type ReaderFont = 'hei' | 'song' | 'wenkai' | 'system'
+export type ReaderLineHeight = 1.6 | 1.8 | 2
+export const normalizeReaderFont = (font: unknown): ReaderFont => font === 'song' || font === 'wenkai' || font === 'system' ? font : 'hei'
+export const normalizeReaderLineHeight = (height: unknown): ReaderLineHeight => height === 1.6 || height === 2 ? height : 1.8
 
 export interface ReaderPrefs {
   mode: ReadingMode
   fontScale: number
+  font: ReaderFont
+  lineHeight: ReaderLineHeight
   /** null = 无用户偏好，按容器自适应（DSH: clamp(column*.64, 680..920)） */
   width: number | null
   /** 英译中双语对照（逐段显示译文）；默认关闭，旧偏好缺这个字段时也按关闭处理 */
@@ -63,6 +69,8 @@ export function loadReaderPrefs(): ReaderPrefs {
       const w = typeof d.width === 'number' && Number.isFinite(d.width) && d.width > 0 ? clampWidth(d.width) : null
       return {
         fontScale: clampFontScale(d.fontScale ?? 1),
+        font: normalizeReaderFont(d.font),
+        lineHeight: normalizeReaderLineHeight(d.lineHeight),
         width: w,
         mode: d.mode === 'scroll' ? 'scroll' : 'paged',
         bilingual: d.bilingual === true,
@@ -71,7 +79,7 @@ export function loadReaderPrefs(): ReaderPrefs {
   } catch {
     /* ignore */
   }
-  return { fontScale: 1, width: null, mode: 'paged', bilingual: false }
+  return { fontScale: 1, font: 'hei', lineHeight: 1.8, width: null, mode: 'paged', bilingual: false }
 }
 
 export function saveReaderPrefs(p: ReaderPrefs): void {

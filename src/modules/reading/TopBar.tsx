@@ -1,14 +1,7 @@
 import { useWorkbench } from '@/modules/reading/state'
-import { navigate } from '@/platform/router'
-import {
-  IconLayers,
-  IconMoon,
-  IconPanelLeft,
-  IconPanelRight,
-  IconSearch,
-  IconSun,
-} from '@/platform/ui/icons'
+import { IconMoon, IconSun, IconPanelLeft, IconPanelRight, IconSearch } from '@/platform/ui/icons'
 import s from './TopBar.module.css'
+import { usePdfOriginal } from './PdfContext'
 
 function Logo() {
   return (
@@ -35,18 +28,12 @@ function Logo() {
 
 export function TopBar() {
   const { state, dispatch, activeDocument } = useWorkbench()
+  const pdf = usePdfOriginal()
 
   return (
     <header className={s.bar}>
       <div className={s.side}>
-        <button
-          className={s.iconBtn}
-          onClick={() => dispatch({ type: 'toggle-left' })}
-          title="目录"
-          aria-label="切换目录"
-        >
-          <IconPanelLeft size={17} />
-        </button>
+        <button className={s.iconBtn} title="目录" aria-label="切换目录" onClick={() => dispatch({ type: 'toggle-left' })}><IconPanelLeft size={17} /></button>
         {/* 返回只有目录面板里那一个，这里只留身份标识，不重复给返回入口 */}
         <div className={s.brand}>
           <span className={s.logo}>
@@ -65,41 +52,15 @@ export function TopBar() {
         )}
       </div>
 
-      <div className={s.side + ' ' + s.sideRight}>
-        <button
-          className={s.command}
-          onClick={() => dispatch({ type: 'toggle-command', open: true })}
-        >
-          <IconSearch size={14} />
-          <span className={s.commandLabel}>搜索或执行命令</span>
-          <span className="kbd">⌘K</span>
+      <div className={`${s.side} ${s.sideRight}`}>
+        {pdf && <button className={s.command} onClick={() => pdf.showOriginal()} aria-label="查看 PDF 原版">原版</button>}
+        <button className={s.command} aria-label="搜索或执行命令" onClick={() => dispatch({ type: 'toggle-command', open: true })}>
+          <IconSearch size={14} /><span className={s.commandLabel}>搜索或执行命令</span><span className="kbd">⌘K</span>
         </button>
-        <button
-          className={s.iconBtn}
-          onClick={() =>
-            dispatch({ type: 'set-theme', theme: state.theme === 'paper' ? 'ink' : 'paper' })
-          }
-          title={state.theme === 'paper' ? '切换为墨色主题' : '切换为纸质主题'}
-          aria-label="切换主题"
-        >
+        <button className={s.iconBtn} aria-label="切换主题" title={state.theme === 'paper' ? '切换为墨色主题' : '切换为纸质主题'} onClick={() => dispatch({ type: 'set-theme', theme: state.theme === 'paper' ? 'ink' : 'paper' })}>
           {state.theme === 'paper' ? <IconMoon size={17} /> : <IconSun size={17} />}
         </button>
-        <button
-          className={s.iconBtn}
-          onClick={() => dispatch({ type: 'toggle-right' })}
-          title="右侧面板"
-          aria-label="切换右侧面板"
-        >
-          <IconPanelRight size={17} />
-        </button>
-        <button
-          className={s.archBtn}
-          onClick={() => navigate('#/architecture')}
-          title="查看系统架构"
-        >
-          <IconLayers size={15} />
-          <span className={s.archLabel}>架构</span>
-        </button>
+        <button className={s.iconBtn} title="右侧面板" aria-label="切换右侧面板" onClick={() => dispatch({ type: 'toggle-right' })}><IconPanelRight size={17} /></button>
       </div>
     </header>
   )

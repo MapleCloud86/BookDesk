@@ -112,7 +112,7 @@ export const appNodes: ArchNode[] = [
     icon: 'reader',
     path: 'src/modules/reading/ReaderHost.tsx',
     detail:
-      '阅读整页的外壳与分发：ReaderHost 按文档 kind 取注册表里的阅读器并挂载；TopBar（目录开关 / 文档标题 / 搜索命令 / 主题 / 双侧面板 / 架构入口）、LeftDock 与 RightDock 按插槽渲染目录 / 批注 / 引用面板，StatusBar 显示字数与进度。',
+      '阅读整页的外壳与分发：ReaderHost 按文档 kind 取注册表里的阅读器并挂载；TopBar（目录开关 / 文档标题 / 搜索命令 / 主题 / 右侧面板）、LeftDock 与 RightDock 按插槽渲染目录 / 批注 / 引用面板，StatusBar 显示字数与进度。',
     contract: 'getReader(kind) · useSlotPanels(slot)',
     tags: ['kind 分发', '插槽渲染'],
   },
@@ -124,7 +124,7 @@ export const appNodes: ArchNode[] = [
     icon: 'reader',
     path: 'src/modules/reading/ReadingView.tsx',
     detail:
-      '独立整页：文本 / EPUB 走阅读工作台（阅读器 + 目录 / 批注 / 引用），PDF 走内嵌查看器。这里只做阅读，不挂 Agent、也不把会话绑到书上；返回只有目录面板标题左侧那一个，按来路落点。',
+      '独立整页：文本 / EPUB / 文字型 PDF 走阅读工作台（阅读器 + 目录 / 批注 / 引用），PDF 先完成转换才进入；原版按用户选择使用内嵌查看器。这里只做阅读，不挂 Agent、也不把会话绑到书上；返回只有目录面板标题左侧那一个，按来路落点。',
     contract: '#/read/:id',
   },
   {
@@ -186,7 +186,7 @@ export const convNodes: ArchNode[] = [
     icon: 'search',
     path: 'src/modules/reading/CommandPalette.tsx',
     detail:
-      '⌘K 唤起的命令面板（cmdk）：内置视图命令（切主题 / 专注阅读 / 折叠目录与右栏 / 回到书库 / 查看架构）叠加注册表里的插件命令。当前只在阅读页挂载，主界面尚未提供入口。',
+      '⌘K 唤起的命令面板（cmdk）：内置视图命令（切主题 / 专注阅读 / 折叠目录与右栏 / 回到书库）叠加注册表里的插件命令。当前只在阅读页挂载，主界面尚未提供入口。',
     contract: 'registerCommand({ id, title, group, run })',
     tags: ['cmdk', '⌘K'],
   },
@@ -259,7 +259,7 @@ export const pluginNodes: ArchNode[] = [
     kind: 'plugin',
     icon: 'reader',
     path: 'src/modules/reading/reader',
-    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；EPUB / 文本默认横向单页翻页，可切换纵向滚动并记住偏好；支持按钮、方向键、触屏滑动。分页随字号 / 宽度重排，目录与批注跳转按当前模式定位，进度回写书库。工具栏的「双语」开关把英文段落逐段补上中文对照：只翻视口附近的块、结果按原文缓存在本机、译文只读（批注始终锚定原文），译文入场后显式恢复阅读位置。',
+    detail: '按内容 kind 插拔正文渲染器。当前注册 paper / article / book 三种，外加 fallback 兜底；EPUB / 文本 / 文字型 PDF 默认横向单页翻页，可切换纵向滚动并记住偏好；支持按钮、方向键、触屏滑动。默认 19px 黑体与 1.8 倍行距，排版面板提供自托管黑体 / 宋体 / 霞鹜文楷屏幕版 / 系统字体，以及字号、行距、宽度调整。原 EPUB 仅提取标题、题记、图注与对齐语义，不执行原样式；章节只解析一次，相关 CSS 规则复用编译结果并按章节匹配，不逐段遍历全样式表；已入库书籍从原文件按 ID 和文本匹配恢复层次，不改写书库与批注。分页随字体 / 行距 / 字号 / 宽度重排，目录与批注跳转按当前模式定位，进度回写书库。正文左上角操作组（Spectrum UI，模式 / 排版 / 双语；专注保持右侧，展开不挤动正文）的「双语」开关把英文段落逐段补上中文对照：只翻视口附近的块、结果按原文缓存在本机、译文只读（批注始终锚定原文），译文入场后显式恢复阅读位置。',
     contract: 'registerReader({ kind, name, component })',
     tags: ['论文', '文章', '书章', 'fallback', '双语对照'],
   },
@@ -346,7 +346,7 @@ export const extensionNodes: ArchNode[] = [
     kind: 'extension',
     icon: 'import',
     path: 'src/modules/library/importers',
-    detail: '按格式注册导入器：EPUB 解包抽取元数据、封面与正文插图并解析章节；PDF 记录元数据并生成会话级对象 URL。',
+    detail: '按格式注册导入器：EPUB 解包抽取元数据、封面与正文插图并解析章节；PDF 导入保留原文件并初始化正文 / 插图 / 原页映射和第一页封面，批量依次处理并显示页数，准备失败保留原文件与提示；旧书或无有效缓存的阅读入口仍先准备再完成用户导航，取消 / 另行导航中止请求，失败由用户选择重试或原版；插图按相邻段落插入但不拆分原有文字块；按转换版本与文件摘要缓存衍生正文和压缩插图，旧文字缓存自动升级，已有含图缓存只补首页封面并复核旧图形提示，不重做全文，复杂页保留原版入口。',
     contract: 'registerImporter({ format, import(file) })',
     tags: ['epub', 'pdf'],
   },
@@ -613,7 +613,7 @@ export const dataNodes: ArchNode[] = [
     icon: 'layers',
     path: 'src/platform/storage/kv.ts',
     detail:
-      '本地库 shuan-db、Web 游客库 shuan-guest-db（kv 存储）；Web 主人使用服务端 SQLite，启动失败不回退为空库，写入校验版本避免跨设备覆盖。书籍原文件随快照保存。键位：library（书库快照：书籍 / 分类 / 批注 / 查询条件）、library:prefs（浏览偏好：筛选 / 分组 / 排序 / 视图 / 搜索词）、library:shelf（3D 书架视角）、sessions（会话列表）、session:<id>:events（每个会话的 append-only 事件流）。容量数百 MB，容纳正文与封面 data URL。',
+      '本地库 shuan-db、Web 游客库 shuan-guest-db（kv 存储）；Web 主人使用服务端 SQLite，启动失败不回退为空库，写入校验版本避免跨设备覆盖。书籍原文件随快照保存。主人译文缓存的列表项与图注键支持 # 标识，保存与完整备份导入共用校验。键位：library（书库快照：书籍 / 分类 / 批注 / 查询条件）、library:prefs（浏览偏好：筛选 / 分组 / 排序 / 视图 / 搜索词）、library:shelf（3D 书架视角）、sessions（会话列表）、session:<id>:events（每个会话的 append-only 事件流）。容量数百 MB，容纳正文与封面 data URL。',
     contract: 'loadLibrarySnapshot / saveLibrarySnapshot / loadKey / saveKey',
     tags: ['shuan-db', 'kv'],
   },
@@ -785,7 +785,7 @@ export const stackNodes: ArchNode[] = [
   stack('tailwind-vite', 'UI 与样式', '@tailwindcss/vite', '@tailwindcss/vite', 'layers', dep('@tailwindcss/vite'),
     'Vite 版 Tailwind v4 插件，免 PostCSS 配置。'),
   stack('tokens', 'UI 与样式', '设计令牌层', 'tokens.css · dsh-surface.css', 'slots', '本项目',
-    '两层令牌：纸 / 墨 / 朱批 / 金 / 结构蓝（全局），以及 Agent 表面层 .dsh-surface —— 命名与结构照 DSH（label / layer / border / hover / brand / cat），取值指向书案令牌，因此对话与轨迹是「DSH 的形 + 书案的色」。',
+    '全局与组件不额外绘制焦点 outline / ring，保留键盘操作与焦点恢复。两层令牌：纸 / 墨 / 朱批 / 金 / 结构蓝（全局），以及 Agent 表面层 .dsh-surface —— 命名与结构照 DSH（label / layer / border / hover / brand / cat），取值指向书案令牌，因此对话与轨迹是「DSH 的形 + 书案的色」。',
     { path: 'src/styles/', contract: 'light-dark() 驱动纸 / 墨主题' }),
   stack('shadcn', 'UI 与样式', 'shadcn/ui', 'shadcn (copy-in)', 'panel', '—',
     '复制式组件（无运行时依赖）：Button / Dialog / Select / Popover / Command / Sonner / Badge / Input / Checkbox / DropdownMenu / Tooltip，代码在仓库内可改。',
@@ -826,6 +826,9 @@ export const stackNodes: ArchNode[] = [
   stack('fflate', '阅读与三维', 'fflate', 'fflate', 'import', dep('fflate'),
     'EPUB（zip）解包：解析 container / OPF，抽取元数据、封面图、章节正文与正文插图。',
     { path: 'src/modules/library/importers/epub.ts' }),
+  stack('pdfjs', '阅读与三维', 'PDF.js', 'pdfjs-dist', 'import', dep('pdfjs-dist'),
+    '文字型 PDF 导入时初始化正文与首页封面，读取有效缓存不再转换；旧书或失效缓存先准备，期间页面和地址保持原位；成功后直接进入阅读版，取消不会延迟跳转，直接阅读链接也先准备。坐标恢复段落与标题、原页映射；从实际绘制结果截取嵌入图片，保留裁剪 / 旋转与独立图片页，逐页限尺寸渲染并压缩缓存，不拆分已有文字锚点；图形按实际绘制范围判定，排除裁剪、整页矩形背景和细线；真实矢量图形与复杂页保留原版。worker、CMap、字体和解码资源随本站发布，worker 请求带升级标识避开旧 MIME 缓存；错误区分程序加载、密码与文件解析。衍生正文带版本与原文件摘要，首页封面以压缩缩略图随书库保存；已有含图缓存升级只补封面并复核带图形提示的页面，去除误报，原文、插图与批注锚点保留；已有真实封面保留。',
+    { path: 'src/modules/library/importers/pdfReading.ts', contract: 'preparePdfReading(book, onProgress, signal)' }),
   stack('markdown', '阅读与三维', '自研 Markdown', 'Markdown.tsx', 'notes', '零依赖',
     '对话正文的 Markdown 渲染器：不引入 remark / marked，直接解析块级与行内语法，并按 DSH 的排版规格输出（标题层级、代码块 banner + 复制、表格、任务列表）。',
     { path: 'src/modules/chat/Markdown.tsx', tags: ['零依赖'] }),
@@ -838,7 +841,7 @@ export const stackNodes: ArchNode[] = [
     '平台存储适配：游客 IndexedDB、Web 主人服务端 SQLite；书库快照与浏览偏好的持久化（library / library:prefs / library:shelf / sessions / session:<id>:events），含旧 localStorage 自动迁移；写失败会回传布尔值，界面据此显示「未保存」角标。',
     { path: 'src/platform/storage/kv.ts', contract: 'loadLibrarySnapshot() / saveLibrarySnapshot() / loadKey / saveKey' }),
   stack('localstorage', '存储', 'localStorage', 'Web Storage', 'store', '原生',
-    '仅存轻量偏好：主题（纸 / 墨）、阅读页字号、宽度与翻页模式、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体：游客 IndexedDB，Web 主人 SQLite。',
+    '仅存轻量偏好：主题（纸 / 墨）、阅读页字体、字号、行距、宽度与翻页模式、对话正文宽度、信任档、本地桥地址覆盖；书库与会话主体：游客 IndexedDB，Web 主人 SQLite。',
     { path: 'src/platform/' }),
 
   // Agent 与 DSH
@@ -933,7 +936,7 @@ export const flows: Flow[] = [
       { label: '批注面板', en: 'NotesPanel（笔记页仍为占位）' },
       { label: '华安可见', en: 'notes.list' },
     ],
-    note: '统一内容模型 → 按阅读偏好横向分页（默认）或纵向滚动、目录 / 批注共用定位入口 → 开「双语」时只把视口附近的英文块送去翻译（中文与纯符号不进队列），译文按原文内容校验后缓存在本机（键含文档 id）、以只读行显示在原文之下 → 插入译文后显式恢复阅读位置（横向分页是 CSS 多列，长的是 scrollWidth，ResizeObserver 不会响）→ 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
+    note: '统一内容模型、EPUB 排版语义或 PDF 导入初始化（保留原文件，生成完整第一页封面，逐页转换正文和插图后缓存；失败提示并保留原文件；有效缓存直接复用）及旧书阅读前准备（平台通用导航闸门由阅读宿主延迟用户请求，转换完成后才进入；取消或另行导航中止；直接链接先准备；失败显式选择原版；衍生正文和压缩插图按版本与文件摘要缓存，旧文字缓存自动升级，已有含图缓存只补首页封面并复核旧图形提示（排除裁剪、背景与细线）；插图按段落位置加入，不拆原段落与批注锚点，保留原页映射） → 按需加载本站字体，应用字体 / 字号 / 行距 / 栏宽偏好；旧书从原文件按段落 ID 与文本恢复层次，原书与批注不覆写 → 按阅读偏好横向分页（默认）或纵向滚动、目录 / 批注共用定位入口 → 开「双语」时只把视口附近的英文块送去翻译（中文与纯符号不进队列），译文按原文内容校验后缓存在本机（键含文档 id）、以只读行显示在原文之下 → 插入译文后显式恢复阅读位置（横向分页是 CSS 多列，长的是 scrollWidth，ResizeObserver 不会响）→ 划词生成批注并写入书库（不再是阅读器私有状态）→ 阅读页右栏、壳层「笔记」入口与华安的 notes.* 工具读到的都是同一份数据。',
   },
   {
     id: 'library-flow',
@@ -960,6 +963,6 @@ export const flows: Flow[] = [
       { label: '备份 JSON', en: 'buildBackup' },
       { label: '恢复 / 合并', en: 'parseBackup' },
     ],
-    note: '书库快照、浏览偏好（library:prefs，含搜索词）、3D 书架视角（library:shelf）与会话事件流按身份保存到 IndexedDB 或服务端 SQLite（防抖 150–400ms）；偏好独立成小键，大快照写失败也不影响「进来即还原」。注意两条链的边界不同：**备份 JSON 只打包书库（书籍 / 分类 / 批注 / 查询条件）**，不含会话事件、浏览偏好与信任档；设置页另提供完整数据导出及首次迁移，包含书库、原文件、对话和平台 kv 数据。导出会剥离会话态文件 URL，导入时校验字段与运算符白名单，旧版快照自动迁移。',
+    note: '书库快照、浏览偏好（library:prefs，含搜索词）、3D 书架视角（library:shelf）与会话事件流按身份保存到 IndexedDB 或服务端 SQLite（防抖 150–400ms）；偏好独立成小键，大快照写失败也不影响「进来即还原」。注意两条链的边界不同：**备份 JSON 只打包书库（书籍 / 分类 / 批注 / 查询条件）**，不含会话事件、浏览偏好与信任档；设置页另提供完整数据导出及首次迁移，包含书库、原文件、对话和平台 kv 数据（含列表 / 图注的译文缓存）；保存与完整导入共用键校验，支持翻译单位 # 标识。导出会剥离会话态文件 URL，导入时校验字段与运算符白名单，旧版快照自动迁移。',
   },
 ]

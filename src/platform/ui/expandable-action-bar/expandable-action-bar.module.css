@@ -1,0 +1,18 @@
+/* 官方组件结构与动效保留，表面沿用书案令牌。 */
+.root { display: inline-flex; max-width: 100%; min-width: 0; }
+.track { position: relative; display: inline-flex; align-items: center; max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface); box-shadow: var(--shadow-2); gap: var(--sp-1); padding: var(--sp-1); scrollbar-width: thin; }
+.sm { font-size: var(--text-xs); }
+.md { font-size: var(--text-sm); }
+.item { position: relative; isolation: isolate; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--r-full); padding: var(--sp-2); min-width: var(--sp-6); min-height: var(--sp-6); color: var(--text-2); font-weight: 500; transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.item:focus-visible { color: var(--text); }
+.item:disabled { opacity: 0.4; pointer-events: none; }
+.highlighted { color: var(--text); }
+.active { color: var(--accent-strong); }
+.highlight { position: absolute; inset: 0; z-index: -1; border-radius: var(--r-full); background: var(--surface-2); }
+.active .highlight { background: var(--accent-soft); }
+.icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; }
+.label { display: inline-block; overflow: hidden; white-space: nowrap; }
+.shortcut { display: inline-block; overflow: hidden; white-space: nowrap; font-size: var(--text-2xs); color: var(--text-3); }
+.badge { display: inline-flex; align-items: center; justify-content: center; margin-left: var(--sp-1); border-radius: var(--r-full); padding-inline: var(--sp-1); font-size: var(--text-2xs); background: var(--accent); color: var(--accent-on); }
+.badgeCollapsed { position: absolute; right: 0; top: 0; }
+@media (prefers-reduced-motion: reduce) { .item { transition: none; } }

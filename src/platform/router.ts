@@ -1,7 +1,16 @@
 /** 轻量哈希导航（工作台 / 架构页之间切换，不引入路由库） */
 const PREV_KEY = 'shuan.prevHash'
+type NavigationGate = (to: string) => boolean
+const gates = new Set<NavigationGate>()
+
+/** 宿主可以延迟用户发起的导航；平台不关心准备什么内容。 */
+export function registerNavigationGate(gate: NavigationGate): () => void {
+  gates.add(gate)
+  return () => { gates.delete(gate) }
+}
 
 export function navigate(to: string): void {
+  for (const gate of gates) if (gate(to)) return
   try {
     const from = window.location.hash
     if (from && !from.startsWith('#/read/')) sessionStorage.setItem(PREV_KEY, from)

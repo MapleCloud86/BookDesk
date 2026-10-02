@@ -1,4 +1,4 @@
-import type { Book, Category, GroupField, LibrarySnapshot, LibraryView } from './types'
+import type { Book, Category, GroupField, LibrarySnapshot, LibraryView, PdfReadingResult } from './types'
 import type { FilterJoin, FilterRule, SortRule } from './query'
 import type { Annotation } from '@/modules/notes'
 import { newRuleId } from './query'
@@ -33,6 +33,7 @@ export interface LibraryState {
 }
 
 export type LibraryAction =
+  | { type: 'cache-pdf-reading'; id: string; source: string; result: PdfReadingResult }
   | { type: 'select'; id: string }
   | { type: 'toggle-select'; id: string }
   | { type: 'clear-selection' }
@@ -159,6 +160,10 @@ export function migrateQuery(snap: Partial<LibrarySnapshot>): {
 
 export function reducer(state: LibraryState, action: LibraryAction): LibraryState {
   switch (action.type) {
+    case 'cache-pdf-reading':
+      // 后台解析结束时书籍可能已删除或原文件已替换，不能覆盖另一份正文。
+      return { ...state, books: state.books.map((book) => book.id === action.id && book.fileData === action.source
+        ? { ...book, cover: book.cover.image || !action.result.coverImage ? book.cover : { ...book.cover, image: action.result.coverImage }, blocks: action.result.blocks, outline: action.result.outline, pdfReading: action.result.metadata } : book) }
     case 'select':
       return { ...state, selectedIds: [action.id], inspectBookIds: [action.id] }
     case 'toggle-select': {

@@ -17,12 +17,19 @@ export interface Cover {
 }
 
 /** 正文块：统一的内容模型，阅读器据此渲染 */
-export type Block =
+export interface BlockPresentation {
+  role?: 'title' | 'subtitle' | 'epigraph' | 'caption'
+  align?: 'center' | 'right'
+}
+
+export type Block = (
   | { id: string; type: 'heading'; level: 1 | 2 | 3; text: string }
   | { id: string; type: 'paragraph'; text: string }
   | { id: string; type: 'quote'; text: string; cite?: string }
   | { id: string; type: 'list'; ordered?: boolean; items: string[] }
   | { id: string; type: 'figure'; caption: string; hue?: string; glyph?: string; image?: string }
+
+) & { presentation?: BlockPresentation; sourcePage?: number }
 
 /** 大纲条目（由文档声明，供「大纲」面板导航） */
 export interface OutlineItem {

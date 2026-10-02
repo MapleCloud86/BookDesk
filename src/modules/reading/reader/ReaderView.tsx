@@ -1,5 +1,6 @@
 import {
   memo,
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -9,12 +10,14 @@ import {
 } from 'react'
 import { useWorkbench } from '@/modules/reading/state'
 import { useLibraryActions, useLibrarySelector } from '@/modules/library'
-import { resolveContentWidth, WIDTH_STEP } from '@/platform/prefs'
+import { resolveContentWidth } from '@/platform/prefs'
 import type { Block, WorkbenchDocument } from '@/platform/contracts'
 import type { Annotation } from '@/modules/notes'
-import { IconFocus, IconMinus, IconPlus, IconTextSize, IconWidth } from '@/platform/ui/icons'
 import s from './ReaderView.module.css'
 import { usePagination } from './usePagination'
+import { ReadingActions } from './ReadingActions'
+import { usePdfOriginal } from '../PdfContext'
+import { readerFontFamily, useReaderFont } from './fonts'
 import { scrollReaderToElement } from './navigation'
 import { inlineKey, unitKeys, useTranslation, type TransEntry } from '../translate'
 
@@ -166,7 +169,7 @@ function BlockViewImpl({
   /** 是否画待译占位 */
   placeholder: boolean
 }) {
-  const shared = { 'data-block-id': block.id }
+  const shared = { 'data-block-id': block.id, 'data-source-page': block.sourcePage, 'data-role': block.presentation?.role, 'data-align': block.presentation?.align }
 
   switch (block.type) {
     case 'heading': {
@@ -183,7 +186,7 @@ function BlockViewImpl({
     case 'paragraph':
       return (
         <>
-          <p {...shared} className={s.para}>
+          <p {...shared} className={s.para} role={block.presentation?.role === 'title' || block.presentation?.role === 'subtitle' ? 'heading' : undefined} aria-level={block.presentation?.role === 'title' ? 2 : block.presentation?.role === 'subtitle' ? 3 : undefined} data-cjk={/[\u3400-\u9fff]/.test(block.text) || undefined}>
             <Highlighted text={block.text} anns={anns} activeId={activeId} onMarkClick={onMarkClick} />
           </p>
           {transLine(trans, placeholder, block.id)}
@@ -263,6 +266,7 @@ interface Sel {
 
 export function ReaderView({ document }: { document: WorkbenchDocument }) {
   const { state, dispatch } = useWorkbench()
+  const pdf = usePdfOriginal()
   const { dispatch: libDispatch } = useLibraryActions()
   // 只订阅本书的批注切片：书库其它变化（选中、查询）不再牵动正文
   const allAnns = useLibrarySelector((s) => s.annotations)
@@ -375,7 +379,6 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     [sel, dispatch, document.id, libDispatch],
   )
 
-  const focusMode = !state.leftOpen && !state.rightOpen
 
   const width = state.readerWidth
   const [dragging, setDragging] = useState(false)
@@ -407,9 +410,11 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     documentId: document.id,
     progress: document.progress ?? 0,
     fontScale,
+    typography: `${state.readerFont}:${state.lineHeight}`,
     width: contentWidth,
     onProgress: (progress) => dispatch({ type: 'set-document-progress', id: document.id, progress }),
   })
+  const font = useReaderFont(state.readerFont, realign)
   // 双语对照：只在开关打开时观察可见块；译文入场后 realign 把位置拉回来
   const translation = useTranslation({
     enabled: state.bilingual,
@@ -491,123 +496,9 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
     window.document.body.style.userSelect = ''
   }
 
-  // 复位 = 回到自适应（清空偏好）
-  const resetWidth = () => dispatch({ type: 'set-reader-width', width: null })
-
   return (
     <div className={s.root} ref={rootRef} style={{ '--reader-content-width': `${contentWidth}px` } as CSSProperties}>
-      <div className={s.toolbar}>
-        <select
-          className={s.modeSelect}
-          aria-label="阅读模式"
-          value={state.readingMode}
-          onChange={(event) => {
-            setSel(null)
-            dispatch({ type: 'set-reading-mode', mode: event.target.value === 'scroll' ? 'scroll' : 'paged' })
-          }}
-        >
-          <option value="paged">横向翻页</option>
-          <option value="scroll">纵向滚动</option>
-        </select>
-        <span className={s.toolbarLeft}>
-          <IconTextSize size={15} />
-          <button
-            className={s.toolBtn}
-            onClick={() =>
-              dispatch({ type: 'set-font-scale', scale: Math.max(0.8, fontScale - 0.1) })
-            }
-            aria-label="缩小字号"
-          >
-            <IconMinus size={14} />
-          </button>
-          <span className={s.scale}>{fontScale.toFixed(1)}×</span>
-          <button
-            className={s.toolBtn}
-            onClick={() =>
-              dispatch({ type: 'set-font-scale', scale: Math.min(1.5, fontScale + 0.1) })
-            }
-            aria-label="放大字号"
-          >
-            <IconPlus size={14} />
-          </button>
-        </span>
-        <span className={s.toolbarLeft} title="正文宽度（也可拖拽正文两侧边缘）">
-          <IconWidth size={15} />
-          <button
-            className={s.toolBtn}
-            onClick={() =>
-              dispatch({
-                type: 'set-reader-width',
-                width: resolveContentWidth(columnW, contentWidth - WIDTH_STEP),
-              })
-            }
-            aria-label="收窄正文"
-          >
-            <IconMinus size={14} />
-          </button>
-          <button
-            className={s.scale}
-            onClick={resetWidth}
-            title="点击复位默认宽度"
-            style={{ cursor: 'pointer' }}
-          >
-            {contentWidth}
-          </button>
-          <button
-            className={s.toolBtn}
-            onClick={() =>
-              dispatch({
-                type: 'set-reader-width',
-                width: resolveContentWidth(columnW, contentWidth + WIDTH_STEP),
-              })
-            }
-            aria-label="加宽正文"
-          >
-            <IconPlus size={14} />
-          </button>
-        </span>
-
-        <span className={s.toolbarLeft}>
-          <button
-            className={`${s.bilingualBtn} ${state.bilingual ? s.bilingualOn : ''}`}
-            aria-pressed={state.bilingual}
-            title="英译中双语对照：可见的英文段落会发送到 Google 翻译，译文缓存在本机，中文段落不送"
-            onClick={() => {
-              setSel(null)
-              dispatch({ type: 'set-bilingual', on: !state.bilingual })
-            }}
-          >
-            双语
-          </button>
-          {state.bilingual && translation.state === 'running' && (
-            <span className={s.transStatus}>
-              <span className={s.pendingDot} />
-              译 {translation.done}
-            </span>
-          )}
-          {state.bilingual && (translation.state === 'unavailable' || translation.failed > 0) && (
-            <button className={s.transRetry} onClick={translation.retry}>
-              {translation.state === 'unavailable' ? '译文不可用 · 重试' : `${translation.failed} 段未译 · 重试`}
-            </button>
-          )}
-        </span>
-
-        <button
-          className={`${s.focusBtn} ${focusMode ? s.focusOn : ''}`}
-          onClick={() => {
-            if (focusMode) {
-              dispatch({ type: 'toggle-left', open: true })
-              dispatch({ type: 'toggle-right', open: true })
-            } else {
-              dispatch({ type: 'toggle-left', open: false })
-              dispatch({ type: 'toggle-right', open: false })
-            }
-          }}
-        >
-          <IconFocus size={15} />
-          {focusMode ? '退出专注' : '专注阅读'}
-        </button>
-      </div>
+      <ReadingActions width={contentWidth} columnWidth={columnW} font={font} translation={translation} clearSelection={() => setSel(null)} />
 
       <div
         className={`${s.scroll} ${paged ? s.paged : ''}`}
@@ -628,8 +519,9 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
         <article
           className={s.doc}
           data-kind={document.kind}
+          data-font={state.readerFont}
           onMouseUp={handleMouseUp}
-          style={{ fontSize: `${(1.075 * fontScale).toFixed(3)}rem` }}
+          style={{ '--reader-font': readerFontFamily(state.readerFont), '--reader-line-height': state.lineHeight, fontSize: `calc(var(--reader-size) * ${fontScale})` } as CSSProperties}
         >
           <header className={s.docHead}>
             <div className={s.kicker}>
@@ -660,7 +552,9 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
 
           <div className={s.rule} />
 
-          {document.blocks.map((b) => (
+          {document.blocks.map((b, index) => (
+            <Fragment key={b.id}>
+            {pdf && b.sourcePage && document.blocks[index - 1]?.sourcePage !== b.sourcePage && <button className={s.sourcePage} onClick={() => pdf.showOriginal(b.sourcePage)}>查看原页 {b.sourcePage}</button>}
             <BlockView
               key={b.id}
               block={b}
@@ -670,6 +564,7 @@ export function ReaderView({ document }: { document: WorkbenchDocument }) {
               trans={state.bilingual ? translation.entries : NO_TRANS}
               placeholder={translation.state !== 'unavailable'}
             />
+            </Fragment>
           ))}
 
           <footer className={s.docFoot}>

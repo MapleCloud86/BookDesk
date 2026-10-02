@@ -96,3 +96,5 @@
   color: var(--text-2);
 }
 
+
+.preparationWarning { position: fixed; bottom: var(--sp-6); left: var(--sp-4); z-index: 50; padding: var(--sp-3); background: var(--surface); color: var(--text-2); border-radius: var(--r-md); font-size: var(--text-sm); }

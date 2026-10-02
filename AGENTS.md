@@ -33,7 +33,8 @@
 | 启动 / DSH 安装与隔离 | `npm run verify:runtime`（自行启动服务，验证路径隔离、端口冲突与退出） |
 | 桥 / 常驻会话 / MCP / 覆盖层 | `npm run verify:bridge`（零额度：临时 DSH_HOME + 假 Key，自己起桥） |
 | 会话事件映射（DSH 事件形状） | `npm run verify:events`（纯函数，不需要起服务） |
-| 导入器（EPUB / PDF） | `npm run verify:epub` |
+| 导入器（EPUB / PDF） | `npm run verify:epub`（自启排版语义验收，另可传入 EPUB 文件） |
+| PDF 正文转换 / 阅读版 / 原版 | `npm run verify:pdf`（自启服务与隔离浏览器，验证抽取、缓存、原页映射与回退）；Web 发布还跑 `verify:web` |
 | 整体启动 | `npm start`（同时管理前端与桥，任一退出会停止另一服务） |
 | 改完想手工试 | `npm run agent`（含 `--watch`，改桥代码自动重启）+ `npm run dev` |
 
@@ -122,7 +123,7 @@
 | 只读工具 / 动作执行器 / 信任档 | `src/modules/agent/{tools,apply,trust,types}.ts` |
 | 界面状态与工具环境 | `src/modules/agent/context.ts` |
 | 书库（实体 / 字段注册表 / 查询 / 视图） | `src/modules/library/**` |
-| 阅读器双语翻译（筛除 / 队列 / 缓存 / 译文渲染与位置恢复） | `src/modules/reading/translate/**` · `src/modules/reading/reader/ReaderView.tsx` |
+| 阅读排版 / 字体与双语翻译（缓存 / 译文渲染 / 位置恢复） | `src/modules/reading/translate/**` · `src/modules/reading/reader/{ReaderView,TypographyPanel}.tsx` · `public/fonts/README.md` |
 | 架构页（地形图，改功能同轮更新） | `src/app/architecture/data.ts` · `ArchitecturePage.tsx` |
 | 壳层与左栏 | `src/app/AgentShell.tsx` · `src/styles/` |
 | 规则守卫 | `scripts/check-boundaries.mjs` |

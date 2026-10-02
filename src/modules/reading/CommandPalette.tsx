@@ -70,13 +70,6 @@ function buildItems(state: WorkbenchState, dispatch: Dispatch<WorkbenchAction>):
       keywords: ['图书馆', '书库', '返回', 'home', 'library'],
       run: () => navigate('#/library'),
     },
-    {
-      id: 'architecture',
-      title: '查看系统架构',
-      group: '视图',
-      keywords: ['架构', 'architecture', '结构', '系统'],
-      run: () => navigate('#/architecture'),
-    },
   )
 
   for (const c of getCommands()) {

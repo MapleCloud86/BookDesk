@@ -8,8 +8,32 @@ import { tmpdir } from 'node:os'
  * 量几何（段落在第几栏、是否对齐页首）之前先等排版稳定，否则慢网络下会偶发假失败。
  */
 async function settleLayout(page) {
+  await page.waitForFunction(() => ['ready', 'error'].includes(document.querySelector('[data-font-status]')?.dataset.fontStatus))
   await page.evaluate(() => document.fonts.ready)
-  await page.waitForTimeout(200)
+  // 并发验收时，固定延迟可能量到初始重排的中间帧。等几何真正稳定再建立基线，
+  // 后面的「工具条不得挤动正文」仍逐项严格比较，不放宽精度。
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const start = performance.now()
+    let previous = '', stable = 0
+    const measure = () => {
+      const rect = document.querySelector('[data-reader-viewport]')?.getBoundingClientRect()
+      if (!rect) return reject(new Error('缺少阅读正文'))
+      const current = JSON.stringify([rect.x, rect.y, rect.width, rect.height])
+      stable = current === previous ? stable + 1 : 0
+      previous = current
+      if (stable >= 6) return resolve()
+      if (performance.now() - start > 5000) return reject(new Error('阅读正文排版未稳定'))
+      requestAnimationFrame(measure)
+    }
+    requestAnimationFrame(measure)
+  }))
+}
+
+async function chooseReadingMode(page, mode) {
+  await page.getByRole('button', { name: '阅读模式', exact: true }).click()
+  await page.getByRole('dialog', { name: '翻页方式', exact: true }).getByLabel('阅读模式', { exact: true }).selectOption(mode)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '翻页方式', exact: true }).waitFor({ state: 'detached' })
 }
 
 export async function verifyReader(page, url) {
@@ -45,7 +69,7 @@ export async function verifyReader(page, url) {
     return [...el.querySelectorAll('[data-block-id]')].find((block) => [...block.getClientRects()].some((r) => r.left >= bounds.left - 1 && r.left < bounds.right && r.bottom > bounds.top))?.getAttribute('data-block-id')
   })
   await settle()
-  await page.getByLabel('阅读模式', { exact: true }).selectOption('scroll')
+  await chooseReadingMode(page, 'scroll')
   assert.equal(await viewport.getAttribute('data-mode'), 'scroll')
   assert.ok(await viewport.evaluate((el, id) => {
     const block = [...el.querySelectorAll('[data-block-id]')].find((b) => b.getAttribute('data-block-id') === id)
@@ -56,7 +80,7 @@ export async function verifyReader(page, url) {
   await page.reload()
   await viewport.waitFor()
   assert.equal(await viewport.getAttribute('data-mode'), 'scroll', '阅读模式刷新后保留')
-  await page.getByLabel('阅读模式', { exact: true }).selectOption('paged')
+  await chooseReadingMode(page, 'paged')
   await settle()
   const toc = page.locator('nav button[data-block-id]').last()
   const target = await toc.getAttribute('data-block-id')
@@ -72,7 +96,10 @@ export async function verifyReader(page, url) {
     await page.screenshot({ path: join(tmpdir(), 'bookdesk-horizontal-reader.png') })
     throw error
   })
+  await page.getByRole('button', { name: '排版', exact: true }).click()
   await page.getByRole('button', { name: '放大字号', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '阅读排版', exact: true }).waitFor({ state: 'detached' })
   assert.equal(await viewport.getAttribute('data-mode'), 'paged')
   await viewport.focus()
   await page.keyboard.press('End')
@@ -91,6 +118,12 @@ export async function verifyReader(page, url) {
     if (!mark || !viewport) return false
     const bounds = viewport.getBoundingClientRect()
     return [...mark.getClientRects()].some((r) => r.left >= bounds.left - 1 && r.left < bounds.right)
+  })
+  // 正文 scrollLeft 同步改变，React 页码要等本次定位状态提交后再捕获。
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-reader-viewport]')
+    const gap = parseFloat(getComputedStyle(el.querySelector('article')).columnGap) || 0
+    return Number(el.dataset.page) === Math.round(el.scrollLeft / (el.clientWidth + gap))
   })
   const notePage = await viewport.getAttribute('data-page')
   await page.getByPlaceholder('写下你的想法…').focus()
@@ -161,18 +194,19 @@ export async function verifyBilingual(page, url) {
   }, EN_BLOCKS)
 
   /** 与 usePagination 的 capture() 同口径：DOM 序第一个落在视口里的块，及其命中行的左偏移 */
-  const anchored = () =>
-    page.evaluate(() => {
+  const anchored = (id = null) =>
+    page.evaluate((id) => {
       const viewport = document.querySelector('[data-reader-viewport]')
       const bounds = viewport.getBoundingClientRect()
       for (const block of viewport.querySelectorAll('article [data-block-id]')) {
+        if (id && block.dataset.blockId !== id) continue
         const rect = [...block.getClientRects()].find(
           (r) => r.right > bounds.left && r.left < bounds.right && r.bottom > bounds.top && r.top < bounds.bottom,
         )
         if (rect) return { id: block.dataset.blockId, offset: Math.round(rect.left - bounds.left) }
       }
       return null
-    })
+    }, id)
 
   await page.goto(`${url}#/read/doc-paper`)
   await page.reload()
@@ -185,6 +219,7 @@ export async function verifyBilingual(page, url) {
   assert.equal(await page.locator('[data-translation]').count(), 0, '关着的时候正文里没有译文')
 
   // 先去末页：此刻还没有任何译文，锚点就是「开双语之前」的真位置
+  await settleLayout(page)
   await viewport.focus()
   await page.keyboard.press('End')
   await page.waitForFunction(() => {
@@ -208,7 +243,7 @@ export async function verifyBilingual(page, url) {
   assert.ok(sweep.startsWith('turn-shimmer'), `待译占位的扫光是活的（${sweep}）`)
   await page.waitForFunction(() => document.querySelectorAll('[data-translation][data-state="ready"]').length >= 2)
   await page.waitForTimeout(500)
-  const anchorAfter = await anchored()
+  const anchorAfter = await anchored(anchorBefore.id)
   assert.equal(anchorAfter?.id, anchorBefore.id, '译文在上一页入场后，仍停在同一段（横向翻页不会自己重排位置）')
   assert.ok(Math.abs(anchorAfter.offset - anchorBefore.offset) <= 2, `段首仍对齐页首（${anchorBefore.offset} → ${anchorAfter.offset}）`)
 
@@ -291,4 +326,164 @@ export async function verifyBilingual(page, url) {
 
   await page.screenshot({ path: join(tmpdir(), 'bookdesk-bilingual-reader.png') })
   console.log('✓ 双语翻译：译文在原文之下、中文不翻、译文不可批注、入场不推走位置、缓存命中不打网络')
+}
+
+
+/** 字体来自应用本身，换字体与行距不得把阅读位置推回书首。 */
+export async function verifyTypography(page, url) {
+  await page.goto(`${url}#/read/doc-paper`)
+  const viewport = page.locator('[data-reader-viewport]')
+  await viewport.waitFor()
+  await page.getByRole('button', { name: '排版', exact: true }).click({ timeout: 3000 })
+  const font = page.getByLabel('正文字体', { exact: true })
+  assert.equal(await font.inputValue(), 'hei')
+  assert.equal(await font.locator('option').count(), 4)
+  for (const choice of ['song', 'wenkai', 'system', 'hei']) {
+    await font.selectOption(choice)
+    await page.waitForFunction((choice) => document.querySelector('article')?.dataset.font === choice && document.querySelector('[data-font-status]')?.dataset.fontStatus === 'ready', choice)
+    if (choice !== 'system') assert.ok(await page.evaluate(() => [...document.fonts].some((f) => f.status === 'loaded' && f.family.startsWith('ShuanReader'))))
+  }
+  await page.getByLabel('正文行距', { exact: true }).selectOption('2')
+  assert.equal(await page.locator('article').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize)), 2)
+  await font.selectOption('wenkai')
+  await page.waitForFunction(() => document.querySelector('[data-font-status]')?.dataset.fontStatus === 'ready')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '阅读排版', exact: true }).waitFor({ state: 'detached' })
+  await viewport.focus()
+  await page.keyboard.press('End')
+  await settleLayout(page)
+  const anchor = await viewport.evaluate((el) => {
+    const bounds = el.getBoundingClientRect()
+    return [...el.querySelectorAll('[data-block-id]')].find((b) => [...b.getClientRects()].some((r) => r.right > bounds.left && r.left < bounds.right && r.bottom > bounds.top && r.top < bounds.bottom))?.dataset.blockId
+  })
+  await page.getByRole('button', { name: '排版', exact: true }).click()
+  await page.getByLabel('正文字体', { exact: true }).selectOption('song')
+  await page.getByLabel('正文行距', { exact: true }).selectOption('1.6')
+  await page.waitForFunction(() => document.querySelector('[data-font-status]')?.dataset.fontStatus === 'ready')
+  await settleLayout(page)
+  assert.ok(await viewport.evaluate((el, id) => {
+    const b = [...el.querySelectorAll('[data-block-id]')].find((b) => b.dataset.blockId === id)
+    const bounds = el.getBoundingClientRect()
+    return b && [...b.getClientRects()].some((r) => r.right > bounds.left && r.left < bounds.right && r.bottom > bounds.top && r.top < bounds.bottom)
+  }, anchor), '切换字体和行距保留阅读段落')
+  await page.reload()
+  await viewport.waitFor()
+  await page.getByRole('button', { name: '排版', exact: true }).click()
+  assert.equal(await page.getByLabel('正文字体', { exact: true }).inputValue(), 'song')
+  assert.equal(await page.getByLabel('正文行距', { exact: true }).inputValue(), '1.6')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '阅读排版', exact: true }).waitFor({ state: 'detached' })
+  console.log('✓ 排版：四种字体自托管加载、行距应用、换字体保持段落、刷新记忆')
+}
+
+export async function verifyReadingActions(page, url) {
+  await page.goto(`${url}#/read/doc-paper`)
+  const bar = page.getByRole('toolbar', { name: '阅读操作', exact: true })
+  await bar.waitFor({ timeout: 5000 })
+  assert.equal(await bar.count(), 1, '阅读操作只有一个入口组')
+  assert.equal(await bar.locator('button').count(), 3, '只收拢正文顶部的模式、排版与双语')
+  assert.equal(await bar.evaluate((el) => Boolean(el.closest('main'))), true, '图标组放在正文区域')
+  for (const name of ['切换目录', '搜索或执行命令', '切换主题', '切换右侧面板']) {
+    assert.equal(await page.getByRole('button', { name, exact: true }).evaluate((el) => Boolean(el.closest('header'))), true, `${name}保持整页顶栏原位`)
+  }
+  assert.equal(await page.getByRole('button', { name: '专注阅读', exact: true }).evaluate((el) => !el.closest('[role=toolbar]') && Boolean(el.closest('main'))), true, '专注阅读保持正文顶部右侧')
+  const viewport = page.locator('[data-reader-viewport]')
+  await settleLayout(page)
+  await viewport.focus()
+  await page.mouse.move(700, 400)
+  await page.waitForFunction(() => document.querySelector('[aria-label="阅读操作"]')?.dataset.expanded === 'false')
+  assert.equal(await viewport.evaluate((el) => getComputedStyle(el).outlineStyle), 'none', '正文聚焦不绘制提示框')
+  const bounds = await viewport.boundingBox()
+  const barBounds = await bar.boundingBox()
+  const controls = page.locator('[data-reader-controls]')
+  const controlBounds = await controls.boundingBox()
+  const padding = await controls.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  assert.ok(Math.abs(barBounds.x - controlBounds.x - padding) < 1 && barBounds.y < bounds.y, '图标组固定在正文工具条左上角')
+  const focusBounds = await page.getByRole('button', { name: '专注阅读', exact: true }).boundingBox()
+  assert.ok(Math.abs(focusBounds.x + focusBounds.width - controlBounds.x - controlBounds.width + padding) < 1, '专注按钮固定在正文工具条右侧')
+  await bar.hover()
+  await page.waitForFunction(() => document.querySelector('[aria-label="阅读操作"]')?.dataset.expanded === 'true')
+  await page.waitForFunction(() => {
+    const label = document.querySelector('[data-action-id="typography"] span[aria-hidden="false"]')
+    return label && label.getBoundingClientRect().width > 10
+  })
+  assert.deepEqual(await viewport.boundingBox(), bounds, '展开工具条不挤动正文')
+  const theme = bar.getByRole('button', { name: '阅读模式', exact: true })
+  await theme.focus()
+  assert.equal(await theme.evaluate((el) => getComputedStyle(el).outlineStyle), 'none', '图标组聚焦不绘制提示框')
+  await page.mouse.move(700, 400)
+  await page.waitForTimeout(200)
+  assert.equal(await bar.getAttribute('data-expanded'), 'true', '键盘焦点留在组内时不收拢')
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog', { name: '翻页方式', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '翻页方式', exact: true }).waitFor({ state: 'detached' })
+  assert.equal(await theme.evaluate((el) => el === document.activeElement), true, '键盘激活保留焦点')
+  await bar.getByRole('button', { name: '排版', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '阅读排版', exact: true })
+  await dialog.waitFor()
+  await page.mouse.move(700, 400)
+  await page.waitForTimeout(200)
+  assert.equal(await bar.getAttribute('data-expanded'), 'true', '排版弹窗打开时保持展开')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(await bar.getByRole('button', { name: '排版', exact: true }).evaluate((el) => el === document.activeElement), true)
+  await bar.hover()
+  await page.waitForFunction(() => {
+    const label = document.querySelector('[data-action-id="typography"] span[aria-hidden="false"]')
+    return label && label.getBoundingClientRect().width > 10
+  })
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: join(tmpdir(), 'bookdesk-reading-actions-desktop.png') })
+  const touch = await page.context().browser().newContext({ viewport: { width: 1440, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  try {
+    const bridge = await page.evaluate(() => localStorage.getItem('shuan.dshUrl'))
+    await touch.addInitScript((bridge) => {
+      localStorage.setItem('shuan.dshUrl', bridge)
+      localStorage.setItem('shuan.reader', JSON.stringify({ readerFont: 'system' }))
+    }, bridge)
+    const mobile = await touch.newPage()
+    const errors = []
+    mobile.on('pageerror', (error) => errors.push(String(error)))
+    await mobile.goto(`${url}#/read/doc-paper`)
+    await mobile.getByRole('button', { name: '专注阅读', exact: true }).click()
+    await mobile.setViewportSize({ width: 390, height: 844 })
+    const mobileBar = mobile.getByRole('toolbar', { name: '阅读操作', exact: true })
+    await mobileBar.waitFor()
+    assert.equal(await mobileBar.getAttribute('data-expanded'), 'false')
+    const mobileTheme = mobileBar.getByRole('button', { name: '阅读模式', exact: true })
+    const title = await mobileTheme.getAttribute('aria-expanded')
+    await mobileTheme.tap()
+    assert.equal(await mobileTheme.getAttribute('aria-expanded'), title, '首次触屏点击只展开，不打开模式弹窗')
+    assert.equal(await mobileBar.getAttribute('data-expanded'), 'true')
+    await mobileTheme.tap()
+    assert.notEqual(await mobileTheme.getAttribute('aria-expanded'), title, '第二次触屏点击执行')
+    await mobile.keyboard.press('Escape')
+    await mobile.getByRole('dialog', { name: '翻页方式', exact: true }).waitFor({ state: 'detached' })
+    // 展开后的最后一项仍可通过内部轨道滚动触达。
+    const side = mobileBar.getByRole('button', { name: '双语', exact: true })
+    await side.scrollIntoViewIfNeeded()
+    const rect = await side.boundingBox()
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= 391, '窄屏双语按钮在屏幕内')
+    await mobile.locator('[data-reader-viewport]').focus()
+    await mobile.waitForFunction(() => document.querySelector('[aria-label="阅读操作"]')?.dataset.expanded === 'false')
+    const typography = mobileBar.getByRole('button', { name: '排版', exact: true })
+    await typography.scrollIntoViewIfNeeded()
+    await typography.tap()
+    assert.equal(await mobile.getByRole('dialog', { name: '阅读排版', exact: true }).count(), 0, '收拢时首次点击排版只展开')
+    await typography.tap()
+    const mobileDialog = mobile.getByRole('dialog', { name: '阅读排版', exact: true })
+    await mobileDialog.waitFor()
+    const scale = await mobile.locator('article').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    await mobileDialog.getByRole('button', { name: '放大字号', exact: true }).tap()
+    assert.ok(await mobile.locator('article').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)) > scale, '弹窗首次点击直接执行，不被工具组的触屏关闭吞掉')
+    await mobile.screenshot({ path: join(tmpdir(), 'bookdesk-reading-actions-mobile.png') })
+    await mobile.keyboard.press('Escape')
+    await mobileDialog.waitFor({ state: 'detached' })
+    await mobile.locator('[data-reader-viewport]').focus()
+    await mobile.waitForFunction(() => document.querySelector('[aria-label="阅读操作"]')?.dataset.expanded === 'false')
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '页面没有横向溢出')
+    assert.deepEqual(errors, [])
+  } finally { await touch.close() }
+  console.log('✓ 阅读操作：正文左上角三项收拢、目录 / 专注 / 侧栏保持原位、悬停与焦点展开、正文稳定、弹窗与键盘焦点、窄屏触屏与减弱动画')
 }

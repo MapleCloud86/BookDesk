@@ -6,7 +6,7 @@ import { DevProfiler } from '@/platform/dev-profiler'
 import { SessionProvider } from '@/modules/chat'
 import { AgentShell, type ShellSection } from '@/app/AgentShell'
 import { HomePage } from '@/modules/library'
-import { ReadingView } from '@/modules/reading'
+import { ReadingView, ReadingEntryProvider } from '@/modules/reading'
 import { ArchitecturePage } from '@/app/architecture/ArchitecturePage'
 import { NotesPage, PluginsPage, SettingsPage, SkillsPage } from '@/app/pages/pages'
 import { Toaster } from '@/platform/ui/sonner'
@@ -110,7 +110,9 @@ export default function App() {
         */}
         <BridgeHost />
         <TooltipProvider delayDuration={150}>
-          <Router />
+          <ReadingEntryProvider>
+            <Router />
+          </ReadingEntryProvider>
         </TooltipProvider>
         <Toaster richColors position="bottom-right" />
       </SessionProvider>

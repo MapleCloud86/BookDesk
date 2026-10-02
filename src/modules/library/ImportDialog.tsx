@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, Loader2, UploadCloud, XCircle } from 'lucide-react'
+import { CheckCircle2, UploadCloud, XCircle } from 'lucide-react'
 import { useLibraryActions, useLibrarySelector } from './store'
 import { createBookFromFile } from './importers'
 import type { Book } from './types'
@@ -16,6 +16,7 @@ import {
 import { Button } from '@/platform/ui/button'
 import { cn } from '@/platform/utils'
 import { useRenderProbe } from '@/platform/dev-profiler'
+import s from './ImportDialog.module.css'
 
 /* ============================================================
    导入对话框（shadcn Dialog）· 拖拽 / 选择 epub、pdf
@@ -23,7 +24,10 @@ import { useRenderProbe } from '@/platform/dev-profiler'
 
 interface Result {
   name: string
-  status: 'importing' | 'done' | 'error'
+  status: 'waiting' | 'importing' | 'done' | 'error'
+  page?: number
+  total?: number
+  warning?: string
   error?: string
 }
 
@@ -35,34 +39,38 @@ export function ImportDialog() {
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const importing = useRef(false)
 
   const close = () => dispatch({ type: 'toggle-import', open: false })
 
   const handleFiles = async (files: FileList | File[]) => {
+    if (importing.current) return
     const list = Array.from(files).filter((f) => /\.(epub|pdf)$/i.test(f.name))
     if (list.length === 0) {
       toast.error('不支持的格式', { description: '请选择 EPUB 或 PDF 文件' })
       return
     }
+    importing.current = true
     setBusy(true)
-    setResults(list.map((f) => ({ name: f.name, status: 'importing' as const })))
+    setResults(list.map((f) => ({ name: f.name, status: 'waiting' as const })))
     const added: Book[] = []
     let failed = 0
 
-    await Promise.all(
-      list.map(async (f, i) => {
-        try {
-          const book = await createBookFromFile(f)
-          added.push(book)
-          setResults((rs) => rs.map((r, j) => (j === i ? { ...r, status: 'done' as const } : r)))
-        } catch (err) {
-          failed += 1
-          setResults((rs) =>
-            rs.map((r, j) => (j === i ? { ...r, status: 'error' as const, error: String(err) } : r)),
-          )
-        }
-      }),
-    )
+    // PDF 准备包含页面绘制，批量导入依次处理，避免同时保留多份渲染画布。
+    for (const [i, f] of list.entries()) {
+      setResults((rs) => rs.map((r, j) => j === i ? { ...r, status: 'importing' } : r))
+      try {
+        const book = await createBookFromFile(f, {
+          onProgress: (page, total) => setResults((rs) => rs.map((r, j) => j === i ? { ...r, page, total } : r)),
+          onWarning: (warning) => setResults((rs) => rs.map((r, j) => j === i ? { ...r, warning } : r)),
+        })
+        added.push(book)
+        setResults((rs) => rs.map((r, j) => j === i ? { ...r, status: 'done' } : r))
+      } catch (err) {
+        failed += 1
+        setResults((rs) => rs.map((r, j) => j === i ? { ...r, status: 'error', error: String(err) } : r))
+      }
+    }
 
     if (added.length > 0) {
       dispatch({ type: 'add-books', books: added })
@@ -70,11 +78,12 @@ export function ImportDialog() {
       toast.success(`成功导入 ${added.length} 本书`)
     }
     if (failed > 0) toast.error(`${failed} 本导入失败`, { description: '详情见下方列表' })
+    importing.current = false
     setBusy(false)
   }
 
   return (
-    <Dialog open={importOpen} onOpenChange={(o) => dispatch({ type: 'toggle-import', open: o })}>
+    <Dialog open={importOpen} onOpenChange={(o) => !busy && dispatch({ type: 'toggle-import', open: o })}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>导入书籍</DialogTitle>
@@ -88,8 +97,8 @@ export function ImportDialog() {
             'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input px-6 py-10 text-center transition-colors',
             dragging ? 'border-primary bg-accent' : 'hover:border-primary/70 hover:bg-accent/40',
           )}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
+          onClick={() => { if (!busy) inputRef.current?.click() }}
+          onKeyDown={(e) => { if (!busy && e.key === 'Enter') inputRef.current?.click() }}
           onDragOver={(e) => {
             e.preventDefault()
             setDragging(true)
@@ -102,17 +111,18 @@ export function ImportDialog() {
           }}
         >
           {busy ? (
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <span className={s.pending} aria-hidden="true" />
           ) : (
             <UploadCloud className="h-8 w-8 text-muted-foreground" />
           )}
-          <p className="text-sm font-medium">{busy ? '正在解析…' : '拖拽文件到这里，或点击选择'}</p>
+          <p className="text-sm font-medium">{busy ? '正在准备书籍…' : '拖拽文件到这里，或点击选择'}</p>
           <p className="text-xs text-muted-foreground">EPUB / PDF · 可多选</p>
           <input
             ref={inputRef}
             type="file"
             accept={FORMAT_ACCEPT}
             multiple
+            disabled={busy}
             hidden
             onChange={(e) => {
               if (e.target.files) void handleFiles(e.target.files)
@@ -128,9 +138,14 @@ export function ImportDialog() {
                 key={i}
                 className="flex items-center justify-between gap-3 rounded-md bg-muted/60 px-3 py-2 text-sm"
               >
-                <span className="min-w-0 truncate">{r.name}</span>
+                <div className={s.result}>
+                  <span className={s.name}>{r.name}</span>
+                  {r.status === 'importing' && <span className={s.progress} role="status">{r.total ? `准备阅读版 ${r.page} / ${r.total} 页` : '正在准备…'}</span>}
+                  {r.status === 'waiting' && <span className={s.progress}>等待导入</span>}
+                  {r.warning && <span className={s.warning} role="status">{r.warning}</span>}
+                </div>
                 {r.status === 'importing' && (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                  <span className={s.pending} aria-hidden="true" />
                 )}
                 {r.status === 'done' && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />}
                 {r.status === 'error' && (

@@ -458,7 +458,7 @@ export function Toolbar() {
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-8 w-52 pl-8 focus-visible:ring-1 sm:w-60"
+            className="h-8 w-52 pl-8 sm:w-60"
             placeholder="搜索书名 / 作者 / 出版社 / 标签…"
             value={search}
             onChange={(e) => dispatch({ type: 'set-search', q: e.target.value })}

@@ -1,3 +1,4 @@
+import { presentationReader } from './presentation'
 import { unzipSync } from 'fflate'
 import type { Block, OutlineItem } from '@/platform/contracts'
 import type { BookImporter, ImportedBook } from '../types'
@@ -240,9 +241,10 @@ type ImageResolver = (src: string) => string | undefined
  * · <p> / <li> 里若混着 <img>（calibre 转换的书很常见），文本与图片都要留下；
  * · <image xlink:href> 与内联 <svg> 一并当插图处理。
  */
-function htmlToBlocks(html: string, index: number, resolveImage: ImageResolver): SectionResult {
-  const doc = parseChapter(html)
+function htmlToBlocks(doc: Document, index: number, resolveImage: ImageResolver, externalCss = ''): SectionResult {
+  const css = externalCss + '\n' + Array.from(doc.querySelectorAll('style')).map((el) => el.textContent || '').join('\n')
   doc.querySelectorAll('script, style, template').forEach((n) => n.remove())
+  const presentation = presentationReader(css, doc)
 
   const blocks: Block[] = []
   const anchors = new Map<string, string>()
@@ -255,7 +257,8 @@ function htmlToBlocks(html: string, index: number, resolveImage: ImageResolver):
   }
   /** 建块并登记锚点：带 id 的元素可以被目录 #fragment 直接定位 */
   const push = (el: Element | null, block: Block): void => {
-    blocks.push(block)
+    const hints = el && block.type === 'paragraph' ? presentation(el, block.text) : undefined
+    blocks.push(hints ? { ...block, presentation: hints } : block)
     const domId = el?.getAttribute('id')?.trim()
     if (domId && !anchors.has(domId)) anchors.set(domId, block.id)
   }
@@ -681,14 +684,19 @@ export const epubImporter: BookImporter = {
       if (!media && !/\.x?html?$/i.test(path)) return
 
       const chapterDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : ''
+      const chapter = parseChapter(decodeText(bytes))
       const { blocks: chapterBlocks, anchors } = htmlToBlocks(
-        decodeText(bytes),
+        chapter,
         i,
         (src) => {
           const raw = src.trim()
           if (!raw || /^data:/i.test(raw)) return /^data:image\//i.test(raw) ? raw : undefined
           return inlineImage(normalizePath(`${chapterDir}${decodeHref(raw)}`))
         },
+        Array.from(chapter.querySelectorAll('link[rel~="stylesheet"]')).map((link) => {
+          const href = link.getAttribute('href') || ''
+          return zip.text(normalizePath(`${chapterDir}${decodeHref(href)}`)) || ''
+        }).join('\n'),
       )
       if (chapterBlocks.length === 0) return
 

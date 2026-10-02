@@ -7,6 +7,8 @@ import { dirname } from 'node:path'
 const derive = promisify(scrypt)
 const digest = (s) => createHash('sha256').update(s).digest('hex')
 export const chinaDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
+// 列表项和图注译文使用 blockId#index；键只作 SQLite 参数，不作为路径。
+export const validStorageKey = (key) => typeof key === 'string' && /^[\w:.#-]{1,200}$/.test(key)
 export async function hashPassword(password) {
   if (password.length < 12) throw new Error('主人密码至少 12 位')
   const salt = randomBytes(16).toString('hex')
@@ -83,7 +85,7 @@ export class WebStore {
   importEmpty(values) {
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('备份格式错误')
     if (!Array.isArray(values.library?.books) || !Array.isArray(values.sessions ?? [])) throw new Error('备份缺少书库或会话列表')
-    for (const key of Object.keys(values)) if (!/^[\w:.-]{1,200}$/.test(key)) throw new Error('备份键无效')
+    for (const key of Object.keys(values)) if (!validStorageKey(key)) throw new Error('备份键无效')
     for (const book of values.library.books) {
       if (!book || typeof book.id !== 'string' || typeof book.title !== 'string' || typeof book.cover?.color !== 'string' || typeof book.cover?.glyph !== 'string') throw new Error('书籍记录格式错误')
     }

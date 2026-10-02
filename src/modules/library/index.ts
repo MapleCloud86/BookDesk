@@ -49,6 +49,7 @@ export type {
   LibraryPrefs,
   LibrarySnapshot,
   LibraryView,
+  PdfReadingResult,
 } from './types'
 export type { FieldContext, FieldKey, FieldKind, FilterOp, GroupEntry, RawValue } from './fields'
 export type { FilterJoin, FilterRule, GroupField, SortRule, BookGroup } from './query'
@@ -76,7 +77,8 @@ export { Inspector } from './Inspector'
 
 /* ---------------- 导入器（应用启动时注册） ---------------- */
 
-export { bootImporters, getImporterFormats } from './importers'
+export { bootImporters, getImporterFormats, readingBlocks } from './importers'
+export { preparePdfReading } from './importers/pdfReading'
 
 /** 备份导出 / 恢复 / 合并（设置页与图书馆「数据」菜单共用） */
 export { exportLibrary, importLibraryFile } from './backupActions'

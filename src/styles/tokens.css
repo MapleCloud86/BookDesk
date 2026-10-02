@@ -60,7 +60,12 @@
   --text-3xl: 2.6rem;
 
   /* ---------- 阅读字号 (随 fontScale 缩放) ---------- */
-  --reader-size: 1.075rem;
+  --reader-size: 1.1875rem;
+  --reader-paragraph-gap: 0.65em;
+  --reader-heading-size: 1.5em;
+  --reader-subheading-size: 1.2em;
+  --reader-title-size: 1.8em;
+  --reader-indent: 2em;
 
   /* ---------- 间距 ---------- */
   --sp-1: 0.25rem;
@@ -99,6 +104,7 @@
 
   /* ---------- 尺寸 ---------- */
   --topbar-h: 52px;
+  --reader-focus-width: 7rem;
   --statusbar-h: 30px;
   --left-w: 268px;
   --right-w: 336px;

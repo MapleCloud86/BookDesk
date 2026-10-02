@@ -100,9 +100,6 @@
   font-size: var(--text-xs);
   outline: none;
 }
-.tagInput:focus {
-  border-color: var(--structural);
-}
 
 .field {
   display: flex;

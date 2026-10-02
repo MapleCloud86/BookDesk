@@ -3,6 +3,9 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { PROJECT_ROOT, resolveDshPaths } from '../server/dsh-paths.mjs'
 
+console.log('[书案] 当前为本地模式：不显示 Web 登录入口和游客额度。')
+console.log('[书案] 体验 Web 模式：先执行 npm run build，再配置主人账号并运行 npm run start:web；默认地址 http://127.0.0.1:8787。')
+
 if (!process.env.SHUAN_DSH_STUB && !resolveDshPaths().bin) {
   console.error('[书案] 未找到项目 DSH，请在项目目录执行 npm ci；如配置了 SHUAN_DSH_BIN，请检查该文件。')
   process.exit(1)

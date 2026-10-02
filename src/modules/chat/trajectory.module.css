@@ -59,10 +59,6 @@
   color: var(--cv-label-1);
   background: var(--cv-hover);
 }
-.toggle:focus-visible {
-  outline: 1px solid var(--cv-brand);
-  outline-offset: 1px;
-}
 
 .toggleIcon {
   flex: none;
@@ -159,9 +155,6 @@
   background: var(--cv-layer-2);
   color: var(--cv-label-caption);
 }
-.search:focus-within {
-  border-color: var(--cv-brand);
-}
 .searchInput {
   width: 100%;
   border: 0;
@@ -239,10 +232,6 @@
 }
 .track[data-panning='true'] {
   cursor: grabbing;
-}
-.track:focus-visible {
-  outline: 1px solid var(--cv-brand);
-  outline-offset: -1px;
 }
 
 .boundary {
@@ -477,9 +466,6 @@
 .table tbody tr[data-selected='true'] {
   background: var(--cv-active);
 }
-.table tbody tr:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--cv-blue);
-}
 .table tbody tr[data-outside='true'] {
   opacity: 0.24;
 }
@@ -681,10 +667,6 @@
 .iconBtn:hover {
   background: var(--cv-hover);
   color: var(--cv-label-1);
-}
-.iconBtn:focus-visible {
-  outline: 1px solid var(--cv-brand);
-  outline-offset: 1px;
 }
 
 .detailsBody {

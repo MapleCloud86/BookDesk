@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, createRea
 import { join, resolve, extname, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { pipeline } from 'node:stream/promises'
-import { WebStore, hashPassword } from './web-store.mjs'
+import { WebStore, hashPassword, validStorageKey } from './web-store.mjs'
 import { WebRuntimes } from './web-runtimes.mjs'
 import { PROJECT_ROOT, resolveDshPaths } from './dsh-paths.mjs'
 
@@ -55,7 +55,7 @@ const safeId = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(i
 const trustedProxies = new Set((process.env.SHUAN_TRUSTED_PROXIES || '').split(',').filter(Boolean))
 const clientIP = (req) => trustedProxies.has(req.socket.remoteAddress) && isIP(req.headers['x-real-ip'] || '') ? req.headers['x-real-ip'] : req.socket.remoteAddress
 const staticRoot = join(PROJECT_ROOT, 'dist')
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' }
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf', '.txt': 'text/plain', '.ico': 'image/x-icon' }
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -104,7 +104,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/owner/snapshot' && req.method === 'GET') return send(res, 200, db.snapshot())
       if (url.pathname !== '/api/owner/kv') return send(res, 404, { error: '接口不存在' })
       const key = url.searchParams.get('key') || ''
-      if (!/^[\w:.-]{1,200}$/.test(key)) return send(res, 400, { error: '存储键无效' })
+      if (!validStorageKey(key)) return send(res, 400, { error: '存储键无效' })
       if (req.method === 'GET') return send(res, 200, db.read(key))
       if (req.method === 'PUT') {
         const data = await body(req, 100 * 1024 * 1024)
