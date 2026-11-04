@@ -22,6 +22,7 @@
          改写成文件内哈希名，**哪怕本文件里没有同名 @keyframes** —— 于是从模块里引用一个
          全局 keyframes 会指向不存在的名字，动画静默不动，tsc / build / 控制台都看不出来
          （真踩过：把扫光与脉冲点提到全局之后，三处动画一起不动了）
+     R12 Electron 页面与桌面数据权限隔离，打包资源和原生同步入口完整
 
    规则编号是**对外契约**：架构页与文档都在引用它，只许追加、不许把旧号挪去表示别的意思。
 
@@ -29,6 +30,7 @@
    ============================================================ */
 
 import { checkVendoredDsh } from './vendor-dsh-check.mjs'
+import { checkDesktop } from './desktop-check.mjs'
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, dirname, resolve, basename } from 'node:path'
 
@@ -464,6 +466,7 @@ for (const file of cssModules) {
 }
 
 /* 报告 */
+violations.push(...checkDesktop(ROOT))
 console.log('模块边界校验：')
 for (const [key, set] of [...edges.entries()].sort()) {
   console.log(`  ✓ ${key}（${set.size} 处，均走端口）`)

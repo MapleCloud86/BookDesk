@@ -25,7 +25,8 @@
 
 | 改了什么 | 跑什么 |
 | --- | --- |
-| 任何改动 | `npm run check`（模块边界 R1–R11）· `npm run build`（含 check + tsc） |
+| 任何改动 | `npm run check`（模块边界 R1–R12）· `npm run build`（含 check + tsc） |
+| Electron / 桌面存储 / 同步 | `npm run verify:desktop`（自行起隔离窗口与桥）· `npm run verify:sync`（双副本 SQLite + Swift 编译）；Apple 容器/profile 配置后另做真实双 Mac 验收 |
 | 前端路由 / hook / 组件 | `npm run verify:nav`（脚本自行起服务） |
 | 阅读器双语翻译 | `npm run verify:translate`（纯函数 + 假 fetch，不连 Google）· 浏览器侧在 `verify:nav` 的双语回归里（端点用脚本桩掉） |
 | Web 登录 / 权限 / 存储 / 额度 | `npm run verify:web`（自行启动服务和浏览器）· `npm run verify:web:runtime`（真实隔离 DSH、假 Key） |
@@ -47,12 +48,13 @@
 
 ## 2. 硬边界（违反即 bug）
 
-模块边界由 `npm run check` 强制（R1–R11），这里只列结论：
+模块边界由 `npm run check` 强制（R1–R12），这里只列结论：
 
 - 跨模块只能 `import '@/modules/<name>'`，不许深入内部文件；`src/platform/**` 不得依赖业务模块；依赖边只在白名单里；模块间不得成环。
 - **能力元数据单一事实源**：动作 12 种、只读工具 9 个的 TS 侧与 MCP 侧必须一一对应（R6/R9）。
   → 加工具要同时改 `src/modules/agent/tools.ts`（执行体）与 `server/shuan-mcp.mjs`（模型侧 schema）；加动作要同时改 `src/modules/agent/types.ts`、`apply.ts` 与 MCP 的 `ACTION_DOC`。
 - **书案是事实源，DSH 是执行引擎**：不把会话真相搬到 DSH；DSH 侧只放执行需要的东西。
+- **桌面权限隔离（R12）**：页面保持 sandbox/contextIsolation，关闭 nodeIntegration；preload 只暴露明确数据接口，IPC 验证主窗口与主 frame。回环入口与桌面桥使用本进程专用凭据。远端历史只合并数据，不重新执行 Agent 动作；Apple 账号变化暂停同步，不自动上传旧数据到新账号。
 - **导航绝不由 Agent 触发**：`open-book` / `open-note` 这类动作不存在；`library.query` 属导航类，**任何信任档下都必须确认**（判据见 §3）。
 - **写动作必须经信任档**：模型只能"提交建议"（`propose_actions`），落不落地由书案的信任档决定；删除类始终确认。
 - **意图闸门**：只有用户下达了指向具体对象的明确指令才允许产出动作；提问、查询、闲聊、征询（能不能/要不要）一律不给动作。闸门写在 persona（`server/shuan.patch.yml`）与 `propose_actions` 的工具说明（`server/shuan-mcp.mjs`）里，两处都要维护。
@@ -129,6 +131,7 @@
 | 规则守卫 | `scripts/check-boundaries.mjs` |
 | 验收脚本 | `scripts/{event-map-verify,bridge-verify,nav-verify,epub-verify,translate-verify}.mjs` |
 | 规范自身（改约定就改这三份） | `AGENTS.md` · `README.md` · `docs/产品演进与现状.md` |
+| Electron 生命周期 / 本机存储 / 同步 | `desktop/{main.cjs,preload.cjs,runtime.mjs,store.mjs,replica.mjs,sync.mjs}` · `desktop/native/CloudSync.swift` · `docs/Mac与iCloud配置.md` |
 
 ---
 

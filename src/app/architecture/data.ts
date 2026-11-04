@@ -378,6 +378,8 @@ export const extensionNodes: ArchNode[] = [
 /* ---------------- 华安运行时层 ---------------- */
 
 export const runtimeNodes: ArchNode[] = [
+  { id: 'rt-desktop', name: 'Mac 桌面宿主', en: 'Electron', kind: 'runtime', icon: 'command', path: 'desktop/main.cjs', detail: '单窗口 Electron 宿主，固定 shuan 应用来源，受限 preload 数据接口，管理专用回环桥、DSH、退出前保存与数据目录。页面不获得 Node 或文件系统能力。', contract: 'shuanDesktop.storage / sync · contextIsolation / sandbox' },
+  { id: 'rt-cloud', name: 'iCloud 传输', en: 'CKSyncEngine', kind: 'runtime', icon: 'layers', path: 'desktop/sync.mjs · desktop/native/CloudSync.swift', detail: 'Swift CloudKit 私有区传输不可变修改和附件，Node 协调本机事务、持久上传队列、账号绑定与失败重试。云端历史合并不执行 Agent 动作、不触发导航；无容器/profile 时明确不可用。', contract: 'ShuanWorkspace · ShuanRevision / ShuanAsset' },
   {
     id: 'rt-loop',
     name: '本地循环（示例驱动）',
@@ -594,6 +596,7 @@ export const kernelNodes: ArchNode[] = [
 /* ---------------- 数据层（持久化） ---------------- */
 
 export const dataNodes: ArchNode[] = [
+  { id: 'desktop-replica', name: '本机同步副本', en: 'SQLite + assets', kind: 'data', icon: 'store', path: 'desktop/store.mjs · desktop/replica.mjs', detail: '应用数据目录内 SQLite、按摘要保存的独立原文件与正文。读取基线拆分用户改动，字段因果版本合并，删除优先，并发笔记保留版本，会话事件幂等投影；阅读锚点与最远进度独立同步。', contract: 'read / write / receive / acknowledge / importEmpty' },
   {
     id: 'shuan-store',
     name: '书库状态',
@@ -608,14 +611,14 @@ export const dataNodes: ArchNode[] = [
   {
     id: 'shuan-db',
     name: '身份隔离存储',
-    en: 'IndexedDB · SQLite',
+    en: 'IndexedDB · SQLite · desktop',
     kind: 'data',
     icon: 'layers',
     path: 'src/platform/storage/kv.ts',
     detail:
       '本地库 shuan-db、Web 游客库 shuan-guest-db（kv 存储）；Web 主人使用服务端 SQLite，启动失败不回退为空库，写入校验版本避免跨设备覆盖。书籍原文件随快照保存。主人译文缓存的列表项与图注键支持 # 标识，保存与完整备份导入共用校验。键位：library（书库快照：书籍 / 分类 / 批注 / 查询条件）、library:prefs（浏览偏好：筛选 / 分组 / 排序 / 视图 / 搜索词）、library:shelf（3D 书架视角）、sessions（会话列表）、session:<id>:events（每个会话的 append-only 事件流）。容量数百 MB，容纳正文与封面 data URL。',
     contract: 'loadLibrarySnapshot / saveLibrarySnapshot / loadKey / saveKey',
-    tags: ['shuan-db', 'kv'],
+    tags: ['shuan-db', 'kv', '桌面 SQLite'],
   },
   {
     id: 'shuan-prefs',
@@ -696,6 +699,7 @@ export const MODULE_RULES: { id: string; text: string }[] = [
   { id: 'R9', text: '工具契约两侧一致：MCP 服务器的工具集必须与书案侧 TOOLS 逐一对应（写动作入口是显式例外）' },
   { id: 'R10', text: '数字与数据同源：文档里声明的节点 / 层 / 技术栈 / 链路 / 规则 / 动作 / 工具数量必须与 data.ts 一致' },
   { id: 'R11', text: 'CSS Module 里的动效名必须能在本文件解析到：被改写成哈希名的动画会静默失效，跨模块共享要走令牌' },
+  { id: 'R12', text: '桌面页面权限隔离：受限 IPC、主窗口/主 frame 校验、固定应用来源、专用回环凭据，构建与验收入口一致' },
 ]
 
 export const ARCH_MODULES: ArchModule[] = [
@@ -758,6 +762,9 @@ export const ARCH_MODULES: ArchModule[] = [
 ]
 
 export const stackNodes: ArchNode[] = [
+  stack('electron', '桌面与同步', 'Electron', 'electron', 'command', dep('electron'), 'Mac 客户端宿主；现有 React 阅读界面复用，DSH 随应用启动与退出。', { path: 'desktop/main.cjs' }),
+  stack('electron-builder', '桌面与同步', 'electron-builder', 'electron-builder', 'command', dep('electron-builder'), '构建 Mac app 与 DMG，运行资源在安装内，持久数据在安装外。', { path: 'desktop/electron-builder.cjs' }),
+  stack('cloudkit', '桌面与同步', 'CloudKit', 'Swift · CKSyncEngine', 'layers', 'macOS 14+', '同一 Apple 账号私有数据同步；缺少配置时离线可用，上传队列保留。', { path: 'desktop/native/CloudSync.swift' }),
   // 核心框架
   stack('react', '核心框架', 'React', 'react', 'types', dep('react'),
     '界面运行时：函数组件 + Hooks。壳层、对话、轨迹、书库与架构页都由它组织。',
@@ -887,6 +894,7 @@ export interface Flow {
 }
 
 export const flows: Flow[] = [
+  { id: 'sync-flow', title: 'Mac 多设备同步流', en: 'CloudKit Sync', steps: [{ label: '用户修改', en: 'React', accent: true }, { label: '本机事务', en: 'SQLite + assets' }, { label: '持久队列', en: 'causal revisions' }, { label: '原生传输', en: 'CKSyncEngine', accent: true }, { label: '其他 Mac', en: 'merge / project' }, { label: '历史与批注更新', en: 'no action replay' }], note: '先保存本机，再同步独立字段版本和按摘要验证的附件。收到云端记录后按因果关系合并，删除优先、并发笔记保留多个版本；只有本机接收事务成功才推进游标。账号变化暂停上传，不把旧数据自动交给新账号。CloudKit 容器与签名权限由发布配置提供，真实双 Mac 云端联调待配置后执行。' },
   {
     id: 'agent-flow',
     title: '对话执行流',

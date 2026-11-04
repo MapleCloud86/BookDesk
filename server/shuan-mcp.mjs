@@ -206,7 +206,7 @@ ${ACTION_DOC}`,
 async function forward(name, args) {
   const res = await fetch(`${BRIDGE}/tool-call`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(process.env.SHUAN_BRIDGE_TOKEN ? { 'X-Shuan-Bridge-Token': process.env.SHUAN_BRIDGE_TOKEN } : {}) },
     body: JSON.stringify({ name, args: args ?? {} }),
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   })

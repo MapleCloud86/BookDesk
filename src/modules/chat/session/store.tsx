@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { loadKey, saveKey, deleteKey } from '@/platform/storage/kv'
+import { loadKey, saveKey, deleteKey, registerStorageFlusher, readStorageEntries, adoptStorageEntries } from '@/platform/storage/kv'
+import { isDesktop } from '@/platform/desktop'
 import { isInjectedContextText } from './dsh-events'
 import type { Session, SessionEvent, SessionEventType } from './types'
 
@@ -58,6 +59,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [eventsBySession, setEventsBySession] = useState<Record<string, SessionEvent[]>>({})
   const booted = useRef(false)
+  const dataRef = useRef({ sessions, eventsBySession })
+  dataRef.current = { sessions, eventsBySession }
+  const mutations = useRef(0)
   /**
    * activeId 的同步镜像：
    * 一次交互里可能连续 append 多条事件（user.message → tool.call → assistant.message），
@@ -81,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const loadedEvents: Record<string, SessionEvent[]> = {}
       for (const s of stored) {
         const evs = (await loadKey<SessionEvent[]>(eventsKey(s.id))) ?? []
-        if (evs.length === 0) {
+        if (evs.length === 0 && !isDesktop()) {
           // 空会话（旧版本会预先创建）不留痕：连事件键一起清掉
           void deleteKey(eventsKey(s.id))
           continue
@@ -141,8 +145,49 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [activeId, eventsBySession],
   )
 
+  useEffect(() => {
+    if (!ready || !isDesktop()) return
+    const flush = async () => {
+      const snapshot = dataRef.current
+      if (!await saveKey(SESSIONS_KEY, snapshot.sessions)) throw new Error('会话列表尚未保存')
+      for (const [id, list] of Object.entries(snapshot.eventsBySession)) {
+        if (!await saveKey(eventsKey(id), list)) throw new Error('对话事件尚未保存')
+      }
+    }
+    const unregister = registerStorageFlusher(flush)
+    let refreshing = false, active = true, refreshAgain = false
+    const refresh = () => {
+      if (refreshing) { refreshAgain = true; return }
+      refreshing = true
+      void (async () => {
+        do {
+          refreshAgain = false
+          const before = dataRef.current, generation = mutations.current
+          await flush()
+          if (!active) return
+          if (dataRef.current !== before || mutations.current !== generation) { refreshAgain = true; continue }
+          const entries = await readStorageEntries([SESSIONS_KEY])
+          const stored = (entries[SESSIONS_KEY].value as Session[] | null) ?? []
+          Object.assign(entries, await readStorageEntries(stored.map((item) => eventsKey(item.id))))
+          if (!active) return
+          if (dataRef.current !== before || mutations.current !== generation) { refreshAgain = true; continue }
+          const loaded: Record<string, SessionEvent[]> = {}
+          for (const item of stored) loaded[item.id] = (entries[eventsKey(item.id)].value as SessionEvent[] | null) ?? []
+          adoptStorageEntries(entries)
+          dataRef.current = { sessions: stored, eventsBySession: loaded }
+          setSessions(stored)
+          setEventsBySession(loaded)
+          if (activeIdRef.current && !stored.some((item) => item.id === activeIdRef.current)) goActive(null)
+        } while (active && refreshAgain)
+      })().catch((error: Error) => { if (active) window.dispatchEvent(new CustomEvent('shuan-storage-error', { detail: error.message })) }).finally(() => { refreshing = false })
+    }
+    window.addEventListener('shuan-storage-remote', refresh)
+    return () => { active = false; unregister(); window.removeEventListener('shuan-storage-remote', refresh) }
+  }, [ready, goActive])
+
   const append = useCallback(
     (type: SessionEventType, payload: Record<string, unknown>): SessionEvent => {
+      mutations.current++
       // 关键：只有真的要写入事件时才会创建会话 —— 空对话不会出现在历史里
       const isNew = activeIdRef.current === null
       const sid = activeIdRef.current ?? nid('s')
@@ -185,6 +230,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const updateProposal = useCallback(
     (proposalId: string, status: 'applied' | 'ignored', summary?: string) => {
+      mutations.current++
       const sid = activeIdRef.current
       if (!sid) return
       setEventsBySession((prev) => {
@@ -217,9 +263,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       events,
       selectSession: goActive,
       currentId: () => activeIdRef.current,
-      renameSession: (id, title) =>
-        setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title } : s))),
+      renameSession: (id, title) => {
+        mutations.current++
+        setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title } : s)))
+      },
       deleteSession: (id) => {
+        mutations.current++
         setSessions((prev) => {
           const next = prev.filter((s) => s.id !== id)
           if (activeIdRef.current === id) goActive(next[0]?.id ?? null)
@@ -238,6 +287,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       append,
       updateProposal,
       clearEvents: () => {
+        mutations.current++
         const sid = activeIdRef.current
         if (!sid) return
         setEventsBySession((prev) => ({ ...prev, [sid]: [] }))

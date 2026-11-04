@@ -1,5 +1,6 @@
 import { accessFetch, currentAccess, isWeb } from '@/platform/access'
 import { openDB, type IDBPDatabase } from 'idb'
+import { desktopApi } from '@/platform/desktop'
 
 /* ============================================================
    书案 · 通用键值存储（平台层）
@@ -26,6 +27,12 @@ function open(): Promise<IDBPDatabase> {
 
 /** 读一个键；失败或不存在返回 null（不抛错，调用方按「没有数据」处理） */
 export async function loadKey<T>(key: string): Promise<T | null> {
+  const desktop = desktopApi()
+  if (desktop) {
+    const entry = await desktop.storage.read(key)
+    desktopRevisions.set(key, entry.revision)
+    return entry.value as T | null
+  }
   if (currentAccess().role === 'owner') return (remote.get(key)?.value as T) ?? null
   try {
     const db = await open()
@@ -37,6 +44,7 @@ export async function loadKey<T>(key: string): Promise<T | null> {
 
 /** 写一个键；返回是否成功（配额不足等会返回 false，调用方据此提示用户） */
 export async function saveKey(key: string, value: unknown): Promise<boolean> {
+  if (desktopApi()) return saveDesktop(key, value)
   if (currentAccess().role === 'owner') return saveRemote(key, value)
   try {
     const db = await open()
@@ -48,6 +56,7 @@ export async function saveKey(key: string, value: unknown): Promise<boolean> {
 }
 
 export async function deleteKey(key: string): Promise<boolean> {
+  if (desktopApi()) return saveDesktop(key, null)
   if (currentAccess().role === 'owner') return saveRemote(key, null)
   try {
     const db = await open()
@@ -60,6 +69,40 @@ export async function deleteKey(key: string): Promise<boolean> {
 
 
 const drafts = new Map<string, unknown>()
+const desktopRevisions = new Map<string, string>()
+const desktopErrors = new Map<string, string>()
+const flushers = new Set<() => Promise<void>>()
+export function registerStorageFlusher(flush: () => Promise<void>): () => void {
+  flushers.add(flush)
+  return () => { flushers.delete(flush) }
+}
+export async function readStorageEntries(keys: string[]): Promise<Record<string, { value: unknown; revision: string }>> {
+  const desktop = desktopApi()
+  if (!desktop) throw new Error('此读取入口仅用于桌面同步')
+  return Object.fromEntries(await Promise.all(keys.map(async (key) => [key, await desktop.storage.read(key)])))
+}
+export function adoptStorageEntries(entries: Record<string, { revision: string }>): void {
+  for (const [key, entry] of Object.entries(entries)) desktopRevisions.set(key, entry.revision)
+}
+function saveDesktop(key: string, value: unknown): Promise<boolean> {
+  const copy = structuredClone(value)
+  const task = pending.then(async () => {
+    try {
+      const desktop = desktopApi()!
+      if (!desktopRevisions.has(key)) desktopRevisions.set(key, (await desktop.storage.read(key)).revision)
+      const entry = await desktop.storage.write(key, copy, desktopRevisions.get(key))
+      desktopRevisions.set(key, entry.revision)
+      desktopErrors.delete(key)
+      return true
+    } catch (error) {
+      desktopErrors.set(key, (error as Error).message)
+      window.dispatchEvent(new CustomEvent('shuan-storage-error', { detail: (error as Error).message }))
+      return false
+    }
+  })
+  pending = task
+  return task
+}
 const remote = new Map<string, { value: unknown; version: number }>()
 let pending: Promise<unknown> = Promise.resolve()
 let remoteError = ''
@@ -96,12 +139,15 @@ function saveRemote(key: string, value: unknown): Promise<boolean> {
   return task
 }
 export async function flushStorage(): Promise<void> {
+  for (const flush of flushers) await flush()
   await pending
+  if (desktopErrors.size) throw new Error([...desktopErrors.values()].join('；'))
   if (remoteError) throw new Error(remoteError)
 }
 
 export async function exportStorage(): Promise<Record<string, unknown>> {
   await pending
+  if (desktopApi()) return desktopApi()!.storage.export()
   if (currentAccess().role === 'owner') return { ...Object.fromEntries([...remote].map(([key, entry]) => [key, entry.value])), ...Object.fromEntries(drafts) }
   const db = await open()
   const tx = db.transaction(STORE)
@@ -109,4 +155,12 @@ export async function exportStorage(): Promise<Record<string, unknown>> {
   const values = await tx.store.getAll()
   await tx.done
   return Object.fromEntries(keys.map((key, index) => [String(key), values[index]]))
+}
+
+if (desktopApi()) {
+  desktopApi()!.onChanged(() => { window.dispatchEvent(new Event('shuan-storage-remote')) })
+  desktopApi()!.onRuntimeError((message) => { window.dispatchEvent(new CustomEvent('shuan-runtime-error', { detail: message })) })
+  desktopApi()!.onPrepareClose((id) => {
+    void flushStorage().then(() => desktopApi()!.finishClose(id)).catch((error: Error) => desktopApi()!.finishClose(id, error.message))
+  })
 }

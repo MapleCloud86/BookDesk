@@ -142,6 +142,7 @@ export function planSuggestions(prompt: string, ctx: StewardContext): StewardSug
 /* ---------------- 桥连接 ---------------- */
 
 export function bridgeUrl(): string {
+  if ((window as Window & { shuanDesktop?: unknown }).shuanDesktop) return '/bridge'
   if (isWeb()) return '/bridge'
   try {
     return localStorage.getItem('shuan.dshUrl') || 'http://127.0.0.1:8790'

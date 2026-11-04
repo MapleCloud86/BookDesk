@@ -10,7 +10,8 @@
    用法：npm run verify:translate        （纯函数 + 假 fetch，不需要起任何服务，不连 Google）
 */
 import { build } from 'esbuild'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -32,7 +33,7 @@ async function loadEngine() {
   const file = join(dir, 'engine.mjs')
   writeFileSync(file, out.outputFiles[0].text)
   const mod = await import(pathToFileURL(file).href)
-  return { api: mod, dispose: () => rmSync(dir, { recursive: true, force: true }) }
+  return { api: mod, dispose: () => execFileSync('trash', [dir]) }
 }
 
 const problems = []

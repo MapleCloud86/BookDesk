@@ -15,7 +15,8 @@
    用法：npm run verify:events        （纯函数，不需要起任何服务）
 */
 import { build } from 'esbuild'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -37,7 +38,7 @@ async function loadMapper() {
   const file = join(dir, 'dsh-events.mjs')
   writeFileSync(file, out.outputFiles[0].text)
   const mod = await import(pathToFileURL(file).href)
-  return { api: mod, dispose: () => rmSync(dir, { recursive: true, force: true }) }
+  return { api: mod, dispose: () => execFileSync('trash', [dir]) }
 }
 
 /* 事件形状照抄真实会话（s-1789369704053-wkuyq）里落库的样子，只截断长文本 */

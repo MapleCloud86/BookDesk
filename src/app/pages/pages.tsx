@@ -1,4 +1,6 @@
 import { StorageTransfer } from '@/app/StorageTransfer'
+import { SyncSettings } from '@/app/SyncSettings'
+import { isDesktop } from '@/platform/desktop'
 import { isWeb } from '@/platform/access'
 import { useRef, useState } from 'react'
 import { navigate } from '@/platform/router'
@@ -297,8 +299,9 @@ export function SettingsPage() {
         <section className={s.section}>
           <h2 className={s.sectionTitle}>数据</h2>
           <StorageTransfer />
+          <SyncSettings />
           <p className={s.sectionHint}>
-            {isWeb() ? '私人书库与对话保存在服务端。下方书库备份不含对话，完整迁移请使用上方入口。' : '数据保存在浏览器。下方书库备份不含对话，完整迁移请使用上方入口。'}
+            {isDesktop() ? '数据保存在此 Mac。下方书库备份不含对话，完整迁移请使用上方入口。' : isWeb() ? '私人书库与对话保存在服务端。下方书库备份不含对话，完整迁移请使用上方入口。' : '数据保存在浏览器。下方书库备份不含对话，完整迁移请使用上方入口。'}
           </p>
           <div className={s.row}>
             <Button size="sm" className="gap-1.5" onClick={() => exportLibrary(getState())}>

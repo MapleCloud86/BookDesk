@@ -22,7 +22,14 @@
     "verify:vendor": "node scripts/vendor-verify.mjs",
     "start:web": "node server/web-server.mjs",
     "verify:web": "node --test scripts/web-access.test.mjs && node scripts/web-verify.mjs",
-    "verify:web:runtime": "node scripts/web-runtime-verify.mjs"
+    "verify:web:runtime": "node scripts/web-runtime-verify.mjs",
+    "desktop": "npm run build && electron desktop/main.cjs",
+    "build:cloud": "node scripts/build-cloud-helper.mjs",
+    "package:mac": "npm run build && node scripts/package-mac.mjs",
+    "package:mac:dir": "npm run build && node scripts/package-mac.mjs --dir",
+    "verify:desktop": "npm run build && node --test scripts/desktop-runtime.test.mjs scripts/desktop-boundary.test.mjs && node scripts/desktop-hydration-verify.mjs && node scripts/desktop-verify.mjs",
+    "verify:sync": "node --test scripts/desktop-store.test.mjs scripts/desktop-sync.test.mjs && node scripts/cloud-helper-verify.mjs",
+    "verify:desktop:runtime": "npm run build && node scripts/desktop-verify.mjs --real-runtime"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "file:vendor/dsh/packages/dsh",
@@ -54,6 +61,8 @@
     "@types/react-dom": "^18.3.0",
     "@types/three": "^0.185.4",
     "@vitejs/plugin-react": "^4.3.1",
+    "electron": "44.7.2",
+    "electron-builder": "26.15.3",
     "playwright-core": "^1.63.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.5.3",
@@ -285,5 +294,6 @@
     "@deepseek-ai/node-addon-landlock-run-linux-arm64": "file:vendor/dsh/packages/node-addon-landlock-run-linux-arm64",
     "@deepseek-ai/node-addon-landlock-run-linux-x64": "file:vendor/dsh/packages/node-addon-landlock-run-linux-x64",
     "@deepseek-ai/schemastery": "file:vendor/dsh/packages/schemastery"
-  }
+  },
+  "main": "desktop/main.cjs"
 }

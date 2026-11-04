@@ -29,7 +29,8 @@ import { spawn } from 'node:child_process'
 import { createDshRuntime } from './dsh-runtime.mjs'
 import { PROJECT_ROOT, resolveDshPaths } from './dsh-paths.mjs'
 
-const PORT = Number(process.env.SHUAN_BRIDGE_PORT || 8790)
+let PORT = Number(process.env.SHUAN_BRIDGE_PORT || 8790)
+const DESKTOP_TOKEN = process.env.SHUAN_BRIDGE_TOKEN || ''
 const STUB = !!process.env.SHUAN_DSH_STUB
 const ENV_KEY = process.env.SHUAN_DEEPSEEK_API_KEY || ''
 const paths = resolveDshPaths()
@@ -325,6 +326,7 @@ function version() {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (DESKTOP_TOKEN && req.headers['x-shuan-bridge-token'] !== DESKTOP_TOKEN) return send(res, 403, { ok: false, error: '未授权的桌面桥请求' })
   if (req.method === 'OPTIONS') return send(res, 204, {})
   const url = new URL(req.url, 'http://localhost')
 
@@ -521,6 +523,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 server.listen(PORT, '127.0.0.1', () => {
+  PORT = server.address().port
+  if (DESKTOP_TOKEN) console.log(`SHUAN_BRIDGE_READY ${JSON.stringify({ port: PORT })}`)
   console.log(`[shuan-bridge] DeepSeek Harness 桥已就绪 http://127.0.0.1:${PORT}（API v${API_VERSION}）`)
   console.log(`[shuan-bridge] 独立 DSH_HOME=${home0} | stub=${STUB} | keySet=${!!(cfg0.apiKey || ENV_KEY)}`)
   console.log(`[shuan-bridge] 会话 workspace=${workspace0}`)

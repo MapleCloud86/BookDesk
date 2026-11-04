@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ReadingMode } from '@/platform/prefs'
 import { pageStride, scrollReaderToElement } from './navigation'
+import { isDesktop } from '@/platform/desktop'
+import { loadKey, saveKey, registerStorageFlusher } from '@/platform/storage/kv'
 
 type Position = { id: string; fraction: number }
 
@@ -35,6 +37,10 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
   const progressCallback = useRef(onProgress)
   progressCallback.current = onProgress
   const currentDocument = useRef(documentId)
+  const loadedPosition = useRef(!isDesktop())
+  const farthestProgress = useRef(progress)
+  const savePositionTimer = useRef(0)
+  const savePositionRef = useRef<() => Promise<void>>(async () => {})
   const paged = mode === 'paged'
   /**
    * 重排恢复的入口。平时由下面的 ResizeObserver 触发，但**横向翻页是 CSS 多列**：
@@ -45,13 +51,14 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
 
   const onScroll = useCallback(() => {
     const viewport = viewportRef.current
-    if (!viewport) return
+    if (!viewport || !loadedPosition.current) return
     const stride = pageStride(viewport)
     const pages = paged ? Math.max(1, Math.round((viewport.scrollWidth - viewport.clientWidth) / stride) + 1) : 1
     const page = Math.min(pages - 1, Math.max(0, Math.round(viewport.scrollLeft / stride)))
     const max = viewport.scrollHeight - viewport.clientHeight
     const p = paged ? (pages > 1 ? page / (pages - 1) : 0) : (max > 0 ? viewport.scrollTop / max : 0)
     savedProgress.current = Math.max(0, Math.min(1, p))
+    farthestProgress.current = Math.max(farthestProgress.current, savedProgress.current)
     const restored = restoredOffset.current
     // 重排只是把旧段落所在页对齐；该页可能多出上一段的尾行，不能把它当成新阅读位置。
     if (!position.current || !restored || Math.abs(restored.left - viewport.scrollLeft) > 1 || Math.abs(restored.top - viewport.scrollTop) > 1) {
@@ -62,6 +69,10 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     if (reportedProgress.current !== savedProgress.current) {
       reportedProgress.current = savedProgress.current
       progressCallback.current(savedProgress.current)
+    }
+    if (isDesktop()) {
+      window.clearTimeout(savePositionTimer.current)
+      savePositionTimer.current = window.setTimeout(() => { void savePositionRef.current().catch(() => {}) }, 200)
     }
   }, [paged, viewportRef])
 
@@ -75,10 +86,12 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
       reportedProgress.current = null
       position.current = null
       restoredOffset.current = null
+      loadedPosition.current = !isDesktop()
+      farthestProgress.current = progress
     }
     let active = true
     const restore = () => {
-      if (!active) return
+      if (!active || !loadedPosition.current) return
       const anchor = position.current
       const element = anchor ? Array.from(viewport.querySelectorAll<HTMLElement>('[data-block-id]')).find((el) => el.dataset.blockId === anchor.id) : null
       if (element && anchor) {
@@ -105,7 +118,23 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
       viewport.style.setProperty('--page-height', `${article.clientHeight}px`)
       onScroll()
     }
-    restore()
+    if (!loadedPosition.current) {
+      void loadKey<Position & { progress: number; farthest?: number }>(`reading-position:${documentId}`).then((saved) => {
+        if (!active) return
+        if (saved && typeof saved.id === 'string' && Number.isFinite(saved.fraction) && Number.isFinite(saved.progress)) {
+          position.current = { id: saved.id, fraction: Math.max(0, Math.min(1, saved.fraction)) }
+          savedProgress.current = Math.max(0, Math.min(1, saved.progress))
+          farthestProgress.current = Math.max(farthestProgress.current, saved.farthest ?? saved.progress)
+        }
+        loadedPosition.current = true
+        restore()
+      }).catch((error: Error) => {
+        if (!active) return
+        loadedPosition.current = true
+        window.dispatchEvent(new CustomEvent('shuan-storage-error', { detail: error.message }))
+        restore()
+      })
+    } else restore()
     realignRef.current = restore
     const observer = new ResizeObserver(restore)
     observer.observe(viewport)
@@ -124,6 +153,17 @@ export function usePagination({ viewportRef, mode, documentId, progress, fontSca
     // progress 由本 hook 回写，只在换书时恢复，不能每次进度变化都重新定位。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, paged, fontScale, width, typography, viewportRef, onScroll])
+
+  useEffect(() => {
+    if (!isDesktop()) return
+    const save = async () => {
+      if (!loadedPosition.current || !position.current) return
+      if (!await saveKey(`reading-position:${documentId}`, { ...position.current, progress: savedProgress.current, farthest: farthestProgress.current })) throw new Error('阅读位置尚未保存')
+    }
+    savePositionRef.current = save
+    const unregister = registerStorageFlusher(save)
+    return () => { unregister(); window.clearTimeout(savePositionTimer.current); void save().catch(() => {}); savePositionRef.current = async () => {} }
+  }, [documentId])
 
   const goToPage = useCallback((index: number) => {
     const viewport = viewportRef.current

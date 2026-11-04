@@ -1,4 +1,6 @@
 import { currentAccess, isWeb } from '@/platform/access'
+import { isDesktop } from '@/platform/desktop'
+import { registerStorageFlusher, readStorageEntries, adoptStorageEntries } from '@/platform/storage/kv'
 import {
   createContext,
   useCallback,
@@ -10,7 +12,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { Book } from './types'
+import type { Book, LibrarySnapshot } from './types'
 import type { BookGroup } from './query'
 import type { FieldKey } from './fields'
 import {
@@ -253,7 +255,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const storeRef = useRef<LibraryStore | null>(null)
   if (!storeRef.current) {
     storeRef.current = createLibraryStore({
-      books: !isWeb() ? seedBooks : currentAccess().role === 'guest' ? seedBooks.filter((book) => book.blocks?.length).slice(0, 3) : [],
+      books: isDesktop() ? [] : !isWeb() ? seedBooks : currentAccess().role === 'guest' ? seedBooks.filter((book) => book.blocks?.length).slice(0, 3) : [],
       categories: seedCategories,
       annotations: [],
       selectedIds: [],
@@ -289,7 +291,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         }
       }
       if (snap) store.dispatch({ type: 'hydrate', snapshot: snap })
-      else if (isWeb()) {
+      else if (isWeb() || isDesktop()) {
         const initial = store.getState()
         const ok = await saveLibrarySnapshot({ ...initial, books: initial.books.map(stripFileUrl) })
         if (!ok) setPersistError('初始书库保存失败，请检查存储空间或网络连接')
@@ -329,11 +331,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     let lastSnapshot = pickSnapshot(store.getState())
     let lastPrefs = pickPrefs(store.getState())
 
-    const flushSnapshot = () => {
+    const flushSnapshot = async () => {
       const slice = lastSnapshot
-      void saveLibrarySnapshot({ ...slice, books: slice.books.map(stripFileUrl) }).then((ok) =>
-        setPersistError(ok ? null : '书库保存失败，请检查存储空间或网络连接'),
-      )
+      const ok = await saveLibrarySnapshot({ ...slice, books: slice.books.map(stripFileUrl) })
+      setPersistError(ok ? null : '书库保存失败，请检查存储空间或网络连接')
+      if (!ok) throw new Error('书库尚未保存')
     }
     const flushPrefs = () => {
       void saveLibraryPrefs({ version: 1, ...lastPrefs, updatedAt: Date.now() }).then((ok) =>
@@ -348,7 +350,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       if (!shallowEqual(snapshot, lastSnapshot)) {
         lastSnapshot = snapshot
         window.clearTimeout(snapshotTimer)
-        snapshotTimer = window.setTimeout(flushSnapshot, 150)
+        snapshotTimer = window.setTimeout(() => { void flushSnapshot().catch(() => {}) }, 150)
       }
 
       const prefs = pickPrefs(state)
@@ -359,7 +361,39 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
     })
 
+    const unregister = isDesktop() ? registerStorageFlusher(async () => {
+      window.clearTimeout(snapshotTimer)
+      window.clearTimeout(prefsTimer)
+      await flushSnapshot()
+      flushPrefs()
+    }) : () => {}
+    let refreshing = false, active = true, refreshAgain = false
+    const refresh = () => {
+      if (refreshing) { refreshAgain = true; return }
+      refreshing = true
+      void (async () => {
+        do {
+          refreshAgain = false
+          const before = store.getState()
+          window.clearTimeout(snapshotTimer)
+          await flushSnapshot()
+          if (!active) return
+          if (store.getState() !== before) { refreshAgain = true; continue }
+          const entries = await readStorageEntries(['library'])
+          if (!active) return
+          // Do not adopt a read baseline until its exact contents are shown to the user.
+          if (store.getState() !== before) { refreshAgain = true; continue }
+          const snapshot = entries.library.value as LibrarySnapshot | null
+          adoptStorageEntries(entries)
+          if (snapshot) store.dispatch({ type: 'sync-hydrate', snapshot })
+        } while (active && refreshAgain)
+      })().catch((error: Error) => { if (active) setPersistError(error.message) }).finally(() => { refreshing = false })
+    }
+    if (isDesktop()) window.addEventListener('shuan-storage-remote', refresh)
     return () => {
+      active = false
+      unregister()
+      window.removeEventListener('shuan-storage-remote', refresh)
       unsubscribe()
       window.clearTimeout(snapshotTimer)
       window.clearTimeout(prefsTimer)

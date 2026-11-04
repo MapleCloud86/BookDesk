@@ -126,6 +126,8 @@
           - !!js process.env.SHUAN_MCP_SCRIPT
         env:
           SHUAN_BRIDGE_URL: !!js process.env.SHUAN_BRIDGE_URL || 'http://127.0.0.1:8790'
+          SHUAN_BRIDGE_TOKEN: !!js process.env.SHUAN_BRIDGE_TOKEN || ''
+          ELECTRON_RUN_AS_NODE: !!js process.env.ELECTRON_RUN_AS_NODE || ''
         # 略小于桥侧 SHUAN_TOOL_TIMEOUT_MS 的默认 30s：让超时先由 MCP 侧报错
         toolCallTimeoutMs: 25000
         failOnStartupError: false

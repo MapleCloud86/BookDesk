@@ -69,6 +69,7 @@ export type LibraryAction =
   | { type: 'toggle-import'; open?: boolean }
   // 快照
   | { type: 'hydrate'; snapshot: LibrarySnapshot }
+  | { type: 'sync-hydrate'; snapshot: LibrarySnapshot }
   | { type: 'merge-snapshot'; books: Book[]; categories: Category[] }
 
 /** 老备份/种子书籍若缺正文内容（早期被配额裁剪），从代码种子补齐 */
@@ -317,6 +318,10 @@ export function reducer(state: LibraryState, action: LibraryAction): LibraryStat
       return { ...state, importOpen: action.open ?? !state.importOpen }
     case 'hydrate':
       return applySnapshot(state, action.snapshot)
+    case 'sync-hydrate': {
+      const ids = new Set(action.snapshot.books.map((book) => book.id))
+      return { ...state, books: repairSeedContent(action.snapshot.books.map(stripFileUrl)), categories: action.snapshot.categories, annotations: action.snapshot.annotations ?? [], selectedIds: state.selectedIds.filter((id) => ids.has(id)), inspectBookIds: state.inspectBookIds.filter((id) => ids.has(id)) }
+    }
     case 'merge-snapshot': {
       const books = [...state.books]
       for (const b of action.books) {

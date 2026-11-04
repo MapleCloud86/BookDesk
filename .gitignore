@@ -9,3 +9,6 @@ npm-debug.log*
 /agent/
 /.verify/
 scripts/.tmp-*
+/desktop/native/build/
+/desktop/icloud-build.json
+/release/

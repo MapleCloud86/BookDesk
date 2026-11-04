@@ -248,7 +248,8 @@ try {
   await other.goto(origin)
   await other.getByText('主人持久对话验收', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: '退出账号', exact: true }).click()
-  await page.getByRole('button', { name: '主人登录', exact: true }).waitFor()
+  try { await page.getByRole('button', { name: '主人登录', exact: true }).waitFor() }
+  catch (error) { console.error('退出失败时的页面提示：', await page.getByRole('alert').allTextContents()); throw error }
   assert.equal((await (await api(a, '/api/access')).json()).role, 'guest')
   assert.equal((await api(a, '/api/owner/snapshot')).status(), 403)
   assert.equal(await page.getByText('主人持久对话验收', { exact: true }).count(), 0)
